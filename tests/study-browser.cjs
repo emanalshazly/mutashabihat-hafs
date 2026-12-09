@@ -14,8 +14,10 @@ async function checkStudy() {
       await page.goto(url + "#" + hash, {waitUntil:"domcontentloaded"});
       await page.locator("main h1").waitFor();
     };
-    await go("gharib/1/2");
     const meanings = page.locator(".word-meanings");
+    await go("gharib/72/3");
+    assert.equal(await meanings.textContent(), await page.evaluate(() => QuranGharib.lookup(72,3).text));
+    await go("gharib/1/2");
     assert.match((await meanings.textContent()).normalize("NFD").replace(/\p{M}/gu,""), /العالمين/);
     assert.equal(await page.locator(".gharib-entry a").getAttribute("href"), "https://quranpedia.net/ayahs/1/2/1/2013");
     await page.getByRole("link",{name:"الآية التالية",exact:true}).click();

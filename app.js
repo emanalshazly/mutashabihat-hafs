@@ -250,7 +250,7 @@ function verseBox(v,label,s,...phrases){
 function gharibEntry(v){
   if(!globalThis.QuranGharib)return hint("تعذّر تحميل معاني الكلمات. أعد تحميل الصفحة لفتح الشرح.");
   const {text,sourceUrl}=QuranGharib.lookup(v.s,v.a);
-  return el("div",{class:"gharib-entry"},text?el("p",{class:"word-meanings"},[...new Set(text.split("\n"))].join("\n")):hint("لم يورد المصدر شرحًا مستقلًا لهذه الآية."),
+  return el("div",{class:"gharib-entry"},text?el("p",{class:"word-meanings"},text):hint("لم يورد المصدر شرحًا مستقلًا لهذه الآية."),
     cite(QuranGharib.source.title,sourceUrl||QuranGharib.source.url));
 }
 function gharibPage(verse){
