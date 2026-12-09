@@ -1,0 +1,7 @@
+*.log
+.env
+.env.*
+.netlify/
+node_modules/
+_site/
+tests/views/

@@ -1,0 +1,4 @@
+# Preserve the published bytes and the checksums of the Quran source files.
+* -text
+*.ttf binary
+*.png binary

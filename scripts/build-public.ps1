@@ -1,0 +1,36 @@
+# Stage the public static app only. Each run starts with an empty directory.
+[CmdletBinding()]
+param([string] $OutputDirectory)
+
+$ErrorActionPreference = 'Stop'
+$sourceRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
+    $OutputDirectory = Join-Path ([IO.Path]::GetTempPath()) ('mutashabihat-public-' + [guid]::NewGuid().ToString('N'))
+}
+$releaseRoot = [IO.Path]::GetFullPath($OutputDirectory)
+if ((Test-Path -LiteralPath $releaseRoot) -and @(Get-ChildItem -LiteralPath $releaseRoot -Force).Count) {
+    throw 'Choose an empty output directory for a new release.'
+}
+
+$files = @(
+    'index.html', 'styles.css', 'THIRD-PARTY-NOTICES.md',
+    'assets/Amiri-Regular.ttf', 'assets/AmiriQuran.ttf',
+    'assets/NotoSansArabic-Regular.ttf', 'assets/Amiri-OFL.txt', 'assets/Noto-OFL.txt'
+)
+$entry = [IO.File]::ReadAllText((Join-Path $sourceRoot 'index.html'))
+foreach ($script in [regex]::Matches($entry, '<script defer src="\./((?:data/)?[\w-]+\.js)"></script>')) {
+    $files += $script.Groups[1].Value
+}
+foreach ($icon in @('favicon.ico', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png')) {
+    if (Test-Path -LiteralPath (Join-Path $sourceRoot $icon) -PathType Leaf) { $files += $icon }
+}
+foreach ($relative in $files) {
+    $sourceFile = Join-Path $sourceRoot $relative
+    if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) { throw "Missing public file $relative." }
+}
+foreach ($relative in $files) {
+    $target = Join-Path $releaseRoot $relative
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+    [IO.File]::Copy((Join-Path $sourceRoot $relative), $target)
+}
+Write-Output $releaseRoot
