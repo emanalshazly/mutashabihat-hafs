@@ -71,7 +71,7 @@
     const repeat = choice("عدد مرات الاستماع", repeats, saved.repeat);
     const settings = element("div", "recitation-fields");
     settings.append(reader.label, repeat.label);
-    const play = button("استمع للآية", true);
+    const play = button("استمع إلى الآية", true);
     const halt = button("إيقاف التلاوة");
     halt.hidden = true;
     const status = element("p", "hint audio-status");
@@ -108,7 +108,7 @@
         media.removeAttribute("src");
         media.load();
         status.textContent = message;
-        play.textContent = "استمع للآية";
+        play.textContent = "استمع إلى الآية";
         halt.hidden = true;
       }
       function failure() { finish("تعذّر تشغيل التلاوة. تحقّق من الاتصال ثم أعد المحاولة، أو اختَر قارئًا آخر."); }
@@ -151,7 +151,7 @@
   }
   function controls(verse) {
     const details = element("details", "verse-audio");
-    const summary = element("summary", "", "استماع وتكرار الآية");
+    const summary = element("summary", "", "الاستماع إلى الآية وتكرارها");
     details.append(summary);
     let widget;
     details.addEventListener("toggle", () => {
@@ -187,7 +187,7 @@
       card.append(title, text);
       selected.replaceChildren(card, player(verse));
       if (startRecall) {
-        const recall = button("سمّع الآية من حفظك");
+        const recall = button("اتلُ الآية من حفظك");
         recall.addEventListener("click", () => startRecall(verse));
         selected.append(recall);
       }

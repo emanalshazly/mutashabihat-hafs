@@ -110,7 +110,7 @@ function setupPanel(){
     field("نوع التدريب",modes),sub);
   if(!total){
     const another=ranges.find(s=>s.value>scope.value&&hasCards(s))||ranges.find(hasCards);
-    area.append(el("div",{class:"storage-note",role:"status"},"مفيش تدريب متاح من النوع ده في الوِرد المختار.",
+    area.append(el("div",{class:"storage-note",role:"status"},"لا يتوفر تدريب من هذا النوع في الوِرد المختار.",
       el("div",{class:"actions"},another?action("اختَر "+(scope.kind==="surah"?"سورة ":"")+another.label,()=>{scope.value=another.value;refreshSetup("scope-value")},"text-link"):null,
       action("اختيار إكمال الآية",()=>selectMode("completion"),"text-link"))));
   }
@@ -122,11 +122,11 @@ function home(){
   const saved=savedEntries(), due=savedEntries(review.due());
   const side=el("aside",{class:"side-panel"},el("div",{class:"side-heading"},el("h2",{},"مراجعتي"),el("i",{class:"bookmark","aria-hidden":"true"})));
   if(saved.length){
-    if(due.length)side.append(el("p",{},"مواضع جه ميعاد مراجعتها: "+ar(due.length)),action("ابدأ مراجعة النهارده",startToday,"btn primary"));
-    else side.append(el("p",{},"مفيش مواضع مطلوب تراجعها النهارده."));
+    if(due.length)side.append(el("p",{},"عدد المواضع التي حان موعد مراجعتها: "+ar(due.length)),action("ابدأ مراجعة اليوم",startToday,"btn primary"));
+    else side.append(el("p",{},"لا توجد مواضع مستحقة للمراجعة اليوم."));
     side.append(el("a",{class:"text-link",href:"#saved"},"افتح مراجعتي",arrow()));
-  }else{side.append(el("p",{},"اختَر «راجع الزوج ده» بعد التسميع. هيرجع لك في الجلسة، ومن بكرة هتلاقيه في مراجعة النهارده."))}
-  if(session?.queue.length&&!session.ended)side.append(el("br"),action("ارجع للجلسة المفتوحة",()=>go("session"),"text-link"));
+  }else{side.append(el("p",{},"بعد التسميع، اختر «احفظ الآيتين للمراجعة». ستراجعهما في الجلسة نفسها، ثم تجدهما غدًا في «مراجعة اليوم»."))}
+  if(session?.queue.length&&!session.ended)side.append(el("br"),action("استأنف الجلسة",()=>go("session"),"text-link"));
   side.append(el("hr",{class:"side-rule"}),practicePanel());
   main.append(hero(),el("div",{class:"home-grid"},setupPanel(),side));
   if(review.warning())main.append(storageNote());
@@ -134,14 +134,14 @@ function home(){
 }
 function practicePanel(){
   const {today,goal,days,warning}=practice.snapshot();
-  const description=today===0?"ابدأ بآية من حفظك. كل آية بتقيّم تسميعها بتتحسب مرة في اليوم.":
-    today>=goal?"أتممت هدفك النهارده. ارجع بكرة لوِرد جديد.":
-    "كمّل على مهلك. باقي على هدفك "+ar(goal-today)+".";
+  const description=today===0?"ابدأ بتلاوة آية من حفظك، ثم قيّم تسميعك. تُحسب كل آية مرة واحدة في اليوم.":
+    today>=goal?"أتممت وِردك اليوم. عُد غدًا لوِرد جديد.":
+    "واصل على مهل. عدد الآيات المتبقية لإتمام وِردك اليوم: "+ar(goal-today)+".";
   const selector=el("select",{id:"daily-goal",change:event=>{
     practice.setGoal(Number(event.target.value));
     document.getElementById("practice-panel").replaceWith(practicePanel());
     document.getElementById("daily-goal").focus({preventScroll:true});
-    announce("اتعدّل هدفك اليومي.");
+    announce("حُدّث هدفك اليومي.");
   }},...QuranPractice.goals.map(n=>el("option",{value:n,selected:n===goal},ar(n))));
   const week=el("ol",{class:"practice-week","aria-label":"نشاط آخر سبعة أيام"});
   const shortDate=new Intl.DateTimeFormat("ar-EG",{day:"numeric",month:"numeric"});
@@ -152,12 +152,12 @@ function practicePanel(){
       el("span",{},shortDate.format(date)),el("b",{},ar(count))));
   }
   return el("section",{id:"practice-panel",class:"practice-panel","aria-labelledby":"practice-title"},
-    el("h2",{id:"practice-title"},"وِرد النهارده"),
+    el("h2",{id:"practice-title"},"وِرد اليوم"),
     el("div",{class:"goal-row"},el("label",{for:"daily-goal"},"هدفي اليومي بالآيات"),selector),
-    el("p",{class:"goal-total"},"عدد الآيات اللي راجعتها النهارده: ",el("strong",{},ar(today))," من ",ar(goal)),
-    el("progress",{max:goal,value:Math.min(goal,today),"aria-label":"التقدم نحو هدف النهارده"}),
+    el("p",{class:"goal-total"},"عدد الآيات التي راجعتها اليوم: ",el("strong",{},ar(today))," من ",ar(goal)),
+    el("progress",{max:goal,value:Math.min(goal,today),"aria-label":"التقدّم نحو الهدف اليومي"}),
     el("p",{class:"practice-hint"},description),el("h3",{class:"week-title"},"عدد الآيات في آخر ٧ أيام"),week,
-    warning?hint("تعذّر حفظ نشاطك على الجهاز. تقدر تتابعه في الصفحة المفتوحة."):null);
+    warning?hint("تعذّر حفظ نشاطك على هذا الجهاز. يمكنك متابعة تقدّمك ما دامت الصفحة مفتوحة."):null);
 }
 function shuffled(items){
   const out=[...items];for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out;
@@ -179,7 +179,7 @@ function startSession(cards,label,scopeAtStart,saved,directory=null){
 }
 function startToday(){
   const cards=savedEntries(review.due()).map(entry=>entry.card);
-  if(cards.length)startSession(cards,"مراجعة النهارده",null,true);
+  if(cards.length)startSession(cards,"مراجعة اليوم",null,true);
   else render();
 }
 function comparisonId(comparison){
@@ -261,7 +261,7 @@ function gharibPage(verse){
   const ayahs=data.verses.filter(row=>row[0]===verse.s);
   const verseSelect=el("select",{id:"gharib-ayah",change:event=>go("gharib/"+verse.s+"/"+event.target.value)},
     ...ayahs.map(([,number])=>el("option",{value:number,selected:number===verse.a},ar(number))));
-  const nav=el("div",{class:"actions"},action("سمّع الآية من حفظك",()=>startVerseRecall(verse),"btn primary"));
+  const nav=el("div",{class:"actions"},action("اتلُ الآية من حفظك",()=>startVerseRecall(verse),"btn primary"));
   if(verse.a>1)nav.append(el("a",{class:"btn",href:"#gharib/"+verse.s+"/"+(verse.a-1)},"الآية السابقة"));
   if(verse.a<ayahs.length)nav.append(el("a",{class:"btn",href:"#gharib/"+verse.s+"/"+(verse.a+1)},"الآية التالية"));
   main.append(el("div",{class:"page-top"},el("div",{},el("h1",{class:"page-title"},"غريب القرآن"),
@@ -282,7 +282,7 @@ function explanation(note,source,url,sources=[]){
 function comparisonBlock(comparison,scopeAtStart,card){
   const {from,to,lesson}=comparison;
   const focus=v=>lesson.a===v.id?lesson.anchorWordA:lesson.anchorWordB;
-  const save=action("راجع الزوج ده",()=>{
+  const save=action("احفظ الآيتين للمراجعة",()=>{
     if(!isQueuedComparison(comparison))queueComparison(comparison);
     refreshSaved();
   },"btn");
@@ -290,9 +290,9 @@ function comparisonBlock(comparison,scopeAtStart,card){
   function refreshSaved(){
     const saved=isQueuedComparison(comparison);
     save.disabled=saved;
-    status.textContent=saved?"هيرجع الزوج في الجلسة دي، ومراجعته الجاية بكرة.":"";
+    status.textContent=saved?"ستراجع الآيتين في هذه الجلسة، ثم في مراجعة الغد.":"";
     const warning=storageNote();
-    if(warning&&saved)status.textContent="هيرجع الزوج في الجلسة دي. "+warning.textContent;
+    if(warning&&saved)status.textContent="ستراجع الآيتين في هذه الجلسة. "+warning.textContent;
   }
   refreshSaved();
   const difference=explanation(lesson.note,lesson.source,lesson.url,lesson.sources);
@@ -325,7 +325,7 @@ function comparisonPicker(row,linkAnswer){
   const chooser=el("div",{class:"pair-choice",id:"comparison-options",hidden:true},
     el("label",{class:"field-label",for:"comparison-choice"},"اختَر النظير"),
     el("div",{class:"select-wrap"},choice));
-  const toggle=action("باقي النظائر",()=>{
+  const toggle=action("بقية النظائر",()=>{
     chooser.hidden=!chooser.hidden;
     toggle.setAttribute("aria-expanded",String(!chooser.hidden));
     if(!linkAnswer)return;
@@ -341,7 +341,7 @@ function activeSession(){
   const row=session.queue[0],c=row.card;
   const top=el("div",{class:"session-bar"},el("p",{class:"session-meta"},session.label),action("إنهاء الجلسة",finish,"text-link"));
   const head=el("div",{class:"eyebrow"},modeNames[c.mode]);
-  const article=el("article",{class:"session-card"},head,el("h1",{},session.revealed?"راجع تسميعك":c.instruction),el("div",{class:"reference"},verseRef(c.verse)," ",row.retry?el("span",{class:"pill"},"إعادة في نفس الجلسة"):null));
+  const article=el("article",{class:"session-card"},head,el("h1",{},session.revealed?"راجع تسميعك":c.instruction),el("div",{class:"reference"},verseRef(c.verse)," ",row.retry?el("span",{class:"pill"},"إعادة في الجلسة نفسها"):null));
   if(!session.revealed){
     if(c.mode==="parallel"&&(row.retry||session.saved))article.append(hint("نظير الآية في "+verseRef(c.comparisons[0].to)));
     article.append(el("div",{class:"prompt-box"},c.prompt?el("span",{class:"quran"},c.prompt):null,el("span",{class:"mask","aria-label":"التكملة مخفية"},"•••")),
@@ -359,7 +359,7 @@ function activeSession(){
     if(c.uniqueWord)article.append(el("div",{class:"explanation"},"اللفظ الذي ورد بهذه الصيغة مرة واحدة ",el("span",{class:"quran"},c.uniqueWord)));
     if(c.comparisons.length)article.append(comparisonPicker(row,linkAnswer));
     const complete=action("أتممت التسميع",()=>rate(true),"btn primary");
-    article.append(el("div",{class:"self-rate"},el("strong",{},"إزاي كان تسميعك؟"),el("div",{class:"actions"},complete,action("أحتاج مراجعة",()=>rate(false,c.mode==="parallel"?row.currentComparison:undefined)))));
+    article.append(el("div",{class:"self-rate"},el("strong",{},"كيف كان تسميعك؟"),el("div",{class:"actions"},complete,action("أحتاج إلى مراجعة",()=>rate(false,c.mode==="parallel"?row.currentComparison:undefined)))));
   }
   const wrap=el("div",{class:"session-wrap"},top,el("div",{class:"progress",role:"progressbar","aria-label":"المواضع المكتملة","aria-valuemin":"0","aria-valuemax":session.initial,"aria-valuenow":session.settled.size},el("i",{style:`width:${100*session.settled.size/session.initial}%`})),article,storageNote());
   main.append(wrap);
@@ -385,16 +385,16 @@ function rate(right,comparison){
   }
   session.revealed=false;
   if(!session.queue.length){finish();return}
-  render();focusMain();announce(right?"الموضع التالي.":"اتحفظ الموضع للمراجعة وهيرجع في الجلسة.");
+  render();focusMain();announce(right?"الموضع التالي.":"حُفظ الموضع للمراجعة، وسيظهر مجددًا في هذه الجلسة.");
 }
 function finish(){session.ended=true;go("result")}
 function result(){
   const s=session;
   const {today,goal}=practice.snapshot();
   main.append(el("div",{class:"session-wrap"},el("section",{class:"session-card complete"},el("span",{class:"eyebrow"},"ملخّص التسميع"),el("h1",{},"انتهت الجلسة"),
-  el("p",{},`مواضع أتممت تسميعها: ${ar(s.settled.size)} من ${ar(s.initial)}`),el("p",{class:"muted"},`مواضع احتاجت مراجعة: ${ar(s.mistakes.size)}`),
-  s.attempts?el("p",{class:"result-goal"},today>=goal?"أتممت هدفك اليومي. تقبّل الله منك.":"راجعْت النهارده "+ar(today)+" من هدفك "+ar(goal)+"، وتقدر تكمّل في جلسة تانية."):null,
-  el("div",{class:"actions"},s.directory?el("a",{href:"#parallels/"+s.directory,class:"btn primary"},"ارجع لمتشابهات السورة"):null,action("اختَر وِرد جديد",()=>go("home"),s.directory?"btn":"btn primary"),el("a",{href:"#saved",class:"btn"},"افتح مراجعتي"))),storageNote()));
+  el("p",{},`مواضع أتممت تسميعها: ${ar(s.settled.size)} من ${ar(s.initial)}`),el("p",{class:"muted"},`مواضع احتجت إلى مراجعتها: ${ar(s.mistakes.size)}`),
+  s.attempts?el("p",{class:"result-goal"},today>=goal?"أتممت هدفك اليومي. تقبّل الله منك.":"ما راجعته اليوم: "+ar(today)+" من "+ar(goal)+". يمكنك إكمال وِردك في جلسة أخرى."):null,
+  el("div",{class:"actions"},s.directory?el("a",{href:"#parallels/"+s.directory,class:"btn primary"},"العودة إلى متشابهات السورة"):null,action("اختَر وِردًا جديدًا",()=>go("home"),s.directory?"btn":"btn primary"),el("a",{href:"#saved",class:"btn"},"افتح مراجعتي"))),storageNote()));
 }
 function directoryPage(surah){
   const range={kind:"surah",value:surah},name=data.surahs[surah-1];
@@ -405,13 +405,13 @@ function directoryPage(surah){
   }
   const jump=(n,label)=>el("a",{href:"#parallels/"+n,class:"btn"},label);
   const begin=items=>startSession(items,"متشابهات سورة "+name,range,false,surah);
-  main.append(el("div",{class:"page-top"},el("div",{},el("h1",{class:"page-title"},"دليل المتشابهات"),hint("اختَر سورة وسمّع مواضعها بترتيب الآيات. بعد التسميع يظهر الفرق ومراجعه."))),
+  main.append(el("div",{class:"page-top"},el("div",{},el("h1",{class:"page-title"},"دليل المتشابهات"),hint("اختر سورة، ثم اتلُ مواضع التشابه من حفظك بترتيب الآيات. بعد التسميع يظهر الفرق بين الآيتين مع مصادر الشرح."))),
     el("section",{class:"panel directory-panel"},el("label",{class:"field-label",for:"directory-surah"},"السورة"),el("div",{class:"select-wrap"},select),
-      el("div",{class:"directory-title"},el("div",{},el("h2",{},"متشابهات سورة "+name),cards.length?hint("عدد مواضع التسميع: "+ar(cards.length)):null),cards.length?action("سمّع السورة بالترتيب",()=>begin(cards),"btn primary"):null),
+      el("div",{class:"directory-title"},el("div",{},el("h2",{},"متشابهات سورة "+name),cards.length?hint("عدد مواضع التسميع: "+ar(cards.length)):null),cards.length?action("تسميع المواضع بالترتيب",()=>begin(cards),"btn primary"):null),
       cards.length?el("ol",{class:"directory-list"},...cards.map(card=>{
         const refs=card.parallels.map(verseRef).join("، ");
         return el("li",{},el("div",{},el("strong",{},"الآية "+ar(card.verse.a)),hint("مع "+refs)),
-          action("سمّع الموضع",()=>begin([card]),"btn",{"aria-label":`سمّع الآية ${ar(card.verse.a)} من سورة ${name}`}));
+          action("تسميع الموضع",()=>begin([card]),"btn",{"aria-label":`اتلُ الآية ${ar(card.verse.a)} من سورة ${name}`}));
       })):hint("لم تُدرج مقارنة لهذه السورة في الدليل بعد."),
       el("div",{class:"actions directory-nav"},surah>1?jump(surah-1,"السورة السابقة"):null,surah<114?jump(surah+1,"السورة التالية"):null)));
 }
@@ -420,24 +420,24 @@ function savedPage(){
   const dueIds=new Set(due.map(entry=>entry.row.id));
   const dateLabel=day=>new Intl.DateTimeFormat("ar-EG",{day:"numeric",month:"long",year:"numeric"}).format(new Date(day+"T12:00:00"));
   main.append(el("div",{class:"page-top"},el("h1",{class:"page-title"},"مراجعتي")));
-  const today=el("section",{class:"panel","aria-labelledby":"today-title"},el("h2",{id:"today-title",class:"panel-title"},"مراجعة النهارده"));
+  const today=el("section",{class:"panel","aria-labelledby":"today-title"},el("h2",{id:"today-title",class:"panel-title"},"مراجعة اليوم"));
   if(due.length){
-    today.append(el("p",{class:"muted"},"مواضع جه ميعاد مراجعتها: "+ar(due.length)),action("ابدأ مراجعة النهارده",startToday,"btn primary"));
+    today.append(el("p",{class:"muted"},"عدد المواضع التي حان موعد مراجعتها: "+ar(due.length)),action("ابدأ مراجعة اليوم",startToday,"btn primary"));
   }else if(saved.length){
     const next=saved.map(entry=>entry.row.due).sort()[0];
-    today.append(el("p",{class:"muted"},"مفيش مواضع مستحقة النهارده. أقرب مراجعة يوم "+dateLabel(next)+"."));
+    today.append(el("p",{class:"muted"},"لا توجد مواضع مستحقة اليوم. موعد المراجعة القادمة: "+dateLabel(next)+"."));
   }else{
-    today.append(el("p",{class:"muted"},"الزوج اللي بتحفظه بيرجع في الجلسة، ومن بكرة بيظهر هنا لحد ما تراجعه."));
+    today.append(el("p",{class:"muted"},"إذا حفظت آيتين للمراجعة، فستراجعهما في الجلسة نفسها. وستظهران هنا ابتداءً من الغد حتى تراجعهما."));
   }
   main.append(today);
   if(!saved.length){
-    main.append(el("section",{class:"directory-title"},el("div",{},el("h2",{class:"panel-title"},"قائمة المراجعة فارغة"),hint("بعد ما تكشف الإجابة، اختَر «راجع الزوج ده» لحفظ الآيتين مع بعض.")),el("a",{href:"#home",class:"text-link"},"اختَر وِرد التسميع",arrow())));
+    main.append(el("section",{class:"directory-title"},el("div",{},el("h2",{class:"panel-title"},"قائمة المراجعة فارغة"),hint("بعد كشف الإجابة، اختر «احفظ الآيتين للمراجعة» لإضافتهما إلى هذه القائمة.")),el("a",{href:"#home",class:"text-link"},"اختَر وِرد التسميع",arrow())));
   }else{
     main.append(el("div",{class:"directory-title"},el("h2",{class:"panel-title"},"كل المواضع المحفوظة ("+ar(saved.length)+")"),
-      action("سمّع المواضع المحفوظة",()=>startSession(saved.map(entry=>entry.card),"مراجعتي",null,true))));
+      action("تسميع المواضع المحفوظة",()=>startSession(saved.map(entry=>entry.card),"مراجعتي",null,true))));
     main.append(el("div",{class:"saved-list"},...saved.map(({card,row})=>el("article",{class:"saved-item"},
-      el("div",{},el("h2",{},savedTitle(card)),hint(modeNames[card.mode]+" · "+(dueIds.has(row.id)?"جه ميعاد المراجعة":"المراجعة الجاية يوم "+dateLabel(row.due)))),
-      el("div",{class:"actions"},action("سمّع الموضع",()=>startSession([card],"مراجعتي",null,true)),action("إزالة من مراجعتي",()=>removeSaved(card.id),"text-link"))))));
+      el("div",{},el("h2",{},savedTitle(card)),hint(modeNames[card.mode]+" · "+(dueIds.has(row.id)?"حان موعد المراجعة":"المراجعة القادمة: "+dateLabel(row.due)))),
+      el("div",{class:"actions"},action("تسميع الموضع",()=>startSession([card],"مراجعتي",null,true)),action("إزالة من مراجعتي",()=>removeSaved(card.id),"text-link"))))));
   }
   if(review.warning())main.append(storageNote());
 }

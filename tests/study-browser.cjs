@@ -32,7 +32,7 @@ async function checkStudy() {
       await page.evaluate(() => document.fonts.ready);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "layout "+width);
     }
-    await page.getByRole("button",{name:"سمّع الآية من حفظك"}).click();
+    await page.getByRole("button",{name:"اتلُ الآية من حفظك"}).click();
     await page.getByRole("button",{name:"كشف الإجابة"}).waitFor();
     assert.match(await page.locator(".session-card .reference").textContent(), /الناس.*٦/);
     await page.locator("[data-nav=home]").click();
@@ -64,7 +64,7 @@ async function checkStudy() {
     assert.equal(await page.locator(".practice-week li").count(),7);
     await page.locator("[data-nav=audio]").click();
     await page.locator(".audio-library").waitFor();
-    await page.getByRole("button",{name:"سمّع الآية من حفظك"}).click();
+    await page.getByRole("button",{name:"اتلُ الآية من حفظك"}).click();
     await page.getByRole("button",{name:"كشف الإجابة"}).waitFor();
     assert.match(await page.locator(".session-card .reference").textContent(), /الفاتحة.*١/);
     await page.locator("[data-nav=home]").click();
@@ -78,7 +78,7 @@ async function checkStudy() {
       ["100:7","100:8","العاديات","٧"]
     ]) {
       await go("parallels/" + from.split(":")[0]);
-      await page.getByRole("button",{name:"سمّع الآية " + number + " من سورة " + name,exact:true}).click();
+      await page.getByRole("button",{name:"اتلُ الآية " + number + " من سورة " + name,exact:true}).click();
       assert.equal(await page.locator(".comparison").count(),0);
       await page.getByRole("button",{name:"كشف الإجابة",exact:true}).click();
       const pair = await chooseComparison(page,from,to);

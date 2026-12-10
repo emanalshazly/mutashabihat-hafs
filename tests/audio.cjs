@@ -31,7 +31,7 @@ async function checkAudio() {
     const library = page.locator(".audio-library");
     await library.waitFor();
     const select = name => library.getByRole("combobox", { name, exact: true });
-    const play = () => library.getByRole("button", { name: "استمع للآية", exact: true }).click();
+    const play = () => library.getByRole("button", { name: "استمع إلى الآية", exact: true }).click();
     const status = () => library.locator(".audio-status").textContent();
     const playing = () => page.waitForFunction(() => window.testAudio?.currentTime > 0 && !window.testAudio.paused, null, { timeout: 45000 });
     const finishRound = () => page.evaluate(() => { window.testAudio.currentTime = window.testAudio.duration - 0.13; });
@@ -97,7 +97,7 @@ async function checkAudio() {
     const versePlayer = page.locator(".verse-audio").first();
     await versePlayer.locator("summary").click();
     assert.equal(await versePlayer.getByRole("combobox", { name: "القارئ", exact: true }).inputValue(), "ar.abdurrahmaansudais");
-    await versePlayer.getByRole("button", { name: "استمع للآية", exact: true }).click();
+    await versePlayer.getByRole("button", { name: "استمع إلى الآية", exact: true }).click();
     await playing();
     await versePlayer.locator("summary").click();
     await page.waitForFunction(() => window.testAudio.paused && !window.testAudio.hasAttribute("src"));

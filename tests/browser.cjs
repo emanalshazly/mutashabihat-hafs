@@ -58,15 +58,15 @@ try{
   assert.equal(await page.locator(".verse-box .quran").first().textContent(),plan.card.verse.text);
   assert.equal(await page.locator(".verse-box .quran").nth(1).textContent(),plan.card.parallels[0].text);
   await page.screenshot({path:path.join(out,"comparison-desktop.png"),fullPage:true});
-  await btn("أحتاج مراجعة").click();await visible(btn("كشف الإجابة"));
+  await btn("أحتاج إلى مراجعة").click();await visible(btn("كشف الإجابة"));
   const intervening=Math.min(2,sessionLength-1);
   for(let i=0;i<intervening;i++){await reveal();await btn("أتممت التسميع").click()}
-  await expectText(page.locator(".session-card"),/إعادة في نفس الجلسة/);await reveal();await btn("أتممت التسميع").click();
+  await expectText(page.locator(".session-card"),/إعادة في الجلسة نفسها/);await reveal();await btn("أتممت التسميع").click();
   for(let i=intervening;i<sessionLength-1;i++){await reveal();await btn("أتممت التسميع").click()}
   await visible(page.getByRole("heading",{name:"انتهت الجلسة"}));
-  await page.locator("[data-nav=saved]").click();await visible(btn("سمّع الموضع"));await page.reload();await visible(btn("سمّع الموضع"));
+  await page.locator("[data-nav=saved]").click();await visible(btn("تسميع الموضع"));await page.reload();await visible(btn("تسميع الموضع"));
   const clean=await browser.newContext();const second=await clean.newPage();await second.goto(url+"#saved");await visible(second.getByRole("heading",{name:"قائمة المراجعة فارغة"}));await clean.close();
-  await btn("سمّع الموضع").click();await reveal();await btn("أتممت التسميع").click();await home();
+  await btn("تسميع الموضع").click();await reveal();await btn("أتممت التسميع").click();await home();
   const empty=await page.evaluate(()=>{
     const e=QuranEngine.createEngine(QURAN_DATA,QURAN_LESSONS);
     return e.availableScopes("surah").find(s=>!e.count({kind:"surah",value:s.value},"parallel"))?.value;
@@ -81,10 +81,10 @@ try{
   assert.equal(await page.locator(".verse-box").count()>=2,true);assert.ok(await page.locator(".explanation a").first().getAttribute("href"));
   await home();await configure("surah",53,"unique");await start();await reveal();assert.ok((await page.locator(".explanation .quran").textContent()).length>0);
   await home();await configure("surah",7,"distinctive");await start();await reveal();assert.ok(await page.locator(".verse-box mark").count()>=1);
-  await home();await configure("surah",1,"completion");await start();await reveal();await btn("أحتاج مراجعة").click();
+  await home();await configure("surah",1,"completion");await start();await reveal();await btn("أحتاج إلى مراجعة").click();
   // Other prompts intervene before this card recurs. Confirm the same reference. 
   for(let i=0;i<2;i++){await reveal();await btn("أتممت التسميع").click()}
-  await expectText(page.locator(".session-card"),/إعادة في نفس الجلسة/);
+  await expectText(page.locator(".session-card"),/إعادة في الجلسة نفسها/);
   await page.locator("[data-nav=sources]").click();await visible(page.getByRole("heading",{name:"مصادر التطبيق"}));await expectText(page.locator("main"),/المكتبة الشاملة/);
   await page.locator("[data-nav=parallels]").click();await page.locator("#directory-surah").selectOption("2");
   await visible(page.getByRole("heading",{name:"متشابهات سورة البقرة"}));
@@ -96,11 +96,11 @@ try{
   });
   assert.equal(await page.locator(".directory-list li").count(),directoryCards.length);
   assert.ok(directoryCards.every((card,i)=>!i||card.verse.a>directoryCards[i-1].verse.a));
-  await btn("سمّع السورة بالترتيب").click();await reveal();
+  await btn("تسميع المواضع بالترتيب").click();await reveal();
   assert.equal(await page.locator(".comparison").first().getAttribute("data-from"),directoryCards[0].anchorId);
   await btn("أتممت التسميع").click();await reveal();
   assert.equal(await page.locator(".comparison").first().getAttribute("data-to"),directoryCards[1].parallels[0].id);
-  await btn("إنهاء الجلسة").click();await page.getByRole("link",{name:"ارجع لمتشابهات السورة"}).click();
+  await btn("إنهاء الجلسة").click();await page.getByRole("link",{name:"العودة إلى متشابهات السورة"}).click();
   const index=directoryCards.findIndex(c=>c.comparisons.length>1);
   assert.ok(index>=0,"expected a documented verse with two different counterparts");
   await page.locator(".directory-list button").nth(index).click();
@@ -190,7 +190,7 @@ try{
     await firstVisit.getByRole("button",{name:"ابدأ التسميع",exact:true}).click();
     await firstVisit.getByRole("button",{name:"كشف الإجابة",exact:true}).click();
     const ref=await firstVisit.locator(".session-card > .reference").innerText();
-    await firstVisit.getByRole("button",{name:"أحتاج مراجعة",exact:true}).click();
+    await firstVisit.getByRole("button",{name:"أحتاج إلى مراجعة",exact:true}).click();
     await persistent.close();persistent=undefined;
     persistent=await chromium.launchPersistentContext(profile,{headless:true});
     const reopened=await persistent.newPage();await reopened.goto(url+"#saved");

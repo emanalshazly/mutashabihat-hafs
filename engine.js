@@ -202,7 +202,7 @@
         focusPhrase: mode === "link" || mode === "unique" ? "" : ref?.phrase || "", uniqueWord: "", promptVerseId: verse.id
       };
       if (mode === "link") {
-        return { ...base, instruction: "سمّع الآية التالية من حفظك.", prompt: verse.text, answer: entry.other.text };
+        return { ...base, instruction: "اتلُ الآية التالية من حفظك.", prompt: verse.text, answer: entry.other.text };
       }
       let targetIndex;
       if ((mode === "completion" || mode === "parallel") && refs.length > 1) {
@@ -218,11 +218,11 @@
         const previous = byId.get(verse.s + ":" + (verse.a - 1));
         if (inScope(previous, scope) && previous.text !== verse.text && !refs.some(r => r.other === previous)) {
           prompt = previous.text;
-          instruction = "اقرأ الآية السابقة، ثم سمّع الآية المطلوبة من أولها.";
+          instruction = "اقرأ الآية السابقة، ثم اتلُ الآية المطلوبة من أولها.";
           base.promptVerseId = previous.id;
         } else {
           prompt = "سورة " + verse.surahName + "، الآية " + arabicNumber.format(verse.a);
-          instruction = "سمّع الآية المطلوبة من أولها.";
+          instruction = "اتلُ الآية المطلوبة من أولها.";
           base.promptVerseId = null;
         }
       }
