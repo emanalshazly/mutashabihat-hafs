@@ -123,19 +123,26 @@
       }
     }
 
-    for (const item of lessons.parallels || []) {
-      const left = byId.get(item.a);
-      const right = byId.get(item.b);
-      if (!left || !right || left === right) continue;
-      for (const [side, verse, other] of [["a", left, right], ["b", right, left]]) {
-        const ref = { item, other, phrase: side === "a" ? item.anchorWordA : item.anchorWordB };
-        if (!related.get(verse.id).some(r => r.other.id === other.id)) related.get(verse.id).push(ref);
-        addEntry(verse, "parallel", other.id, { ref });
-        if (item.unique && (!item.uniqueFor || item.uniqueFor === "both" || item.uniqueFor === side)) {
-          addEntry(verse, "distinctive", other.id, { ref });
+    const recallCuts = new Map();
+    function addParallels(items = []) {
+      for (const item of items) {
+        const left = byId.get(item.a);
+        const right = byId.get(item.b);
+        if (!left || !right || left === right) continue;
+        for (const [side, verse, other] of [["a", left, right], ["b", right, left]]) {
+          const ref = { item, other, phrase: side === "a" ? item.anchorWordA : item.anchorWordB };
+          if (!related.get(verse.id).some(r => r.other.id === other.id)) {
+            related.get(verse.id).push(ref);
+            recallCuts.delete(verse.id);
+          }
+          addEntry(verse, "parallel", other.id, { ref });
+          if (item.unique && (!item.uniqueFor || item.uniqueFor === "both" || item.uniqueFor === side)) {
+            addEntry(verse, "distinctive", other.id, { ref });
+          }
         }
       }
     }
+    addParallels(lessons.parallels || []);
     for (const item of lessons.links || []) {
       const verse = byId.get(item.a);
       const other = byId.get(item.b);
@@ -178,7 +185,6 @@
       const mismatch = words.findIndex((word, i) => !otherWords[i] || cueKey(word.raw) !== cueKey(otherWords[i].raw));
       return mismatch < 0 ? defaultCut(words) : Math.min(defaultCut(words), mismatch);
     }
-    const recallCuts = new Map();
     function makeCard(entry, scope) {
       const { verse, mode } = entry;
       const words = tokens.get(verse.id);
@@ -237,7 +243,7 @@
       return { ...base, instruction, prompt, answer: verse.text.slice(boundary) };
     }
     return {
-      method, availableScopes,
+      method, availableScopes, addParallels,
       getVerse: id => byId.get(id) || null,
       list: (scope, mode) => Array.from(selection(scope, mode), e => makeCard(e, scope)),
       entryIds: (scope, mode) => Array.from(selection(scope, mode), e => e.id),

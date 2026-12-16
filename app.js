@@ -6,13 +6,54 @@ const data=globalThis.QURAN_DATA, lessons=globalThis.QURAN_LESSONS;
 const engine=data?.verses?.length && lessons ? globalThis.QuranEngine?.createEngine(data,lessons) : null;
 const scopeNames={surah:"السورة",juz:"الجزء",hizb:"الحزب",quarter:"ربع الحزب"};
 const modeNames={completion:"إكمال الآية",parallel:"المتشابهات",distinctive:"الانفراد بين النظائر",unique:"لفظ ورد مرة واحدة",link:"الترابط بين الآيات"};
-let scope={kind:"surah",value:1}, mode="completion", session=null, currentView="";
+let scope={kind:"surah",value:1}, mode="completion", session=null, currentView="", backupStatus="";
 const prefix="mutashabihat.review.v1:";
 let browserStorage=null;
 try{browserStorage=window.localStorage}catch{}
 const review=globalThis.QuranReview?.createStore({storage:browserStorage});
 const practice=globalThis.QuranPractice.createTracker(browserStorage);
 const cardIdentity=globalThis.QuranReview?.identity;
+const lazyScripts=globalThis.QURAN_LAZY_SCRIPTS||{parallels:[],gharib:"data/gharib.js"};
+const loadedScripts=new Map();
+let registeredParallels=lessons?.parallels?.length||0;
+let parallelsReady=lazyScripts.parallels.length===0;
+let parallelsPromise=null;
+let gharibPromise=null;
+function loadScript(src){
+  if(loadedScripts.has(src))return loadedScripts.get(src);
+  const p=new Promise((resolve,reject)=>{
+    const tag=document.createElement("script");
+    tag.src="./"+src;
+    tag.async=true;
+    tag.onload=()=>resolve(true);
+    tag.onerror=()=>reject(new Error("Failed to load "+src));
+    document.head.append(tag);
+  });
+  loadedScripts.set(src,p);
+  return p;
+}
+function ensureParallels(){
+  if(parallelsReady)return Promise.resolve(true);
+  if(!parallelsPromise){
+    parallelsPromise=Promise.all(lazyScripts.parallels.map(loadScript)).then(()=>{
+      const added=(lessons?.parallels||[]).slice(registeredParallels);
+      if(added.length&&engine?.addParallels){
+        engine.addParallels(added);
+        registeredParallels=lessons.parallels.length;
+      }
+      parallelsReady=true;
+      return true;
+    }).catch(()=>{parallelsPromise=null;return false});
+  }
+  return parallelsPromise;
+}
+function ensureGharib(){
+  if(globalThis.QuranGharib)return Promise.resolve(true);
+  if(!gharibPromise){
+    gharibPromise=loadScript(lazyScripts.gharib).then(()=>!!globalThis.QuranGharib).catch(()=>{gharibPromise=null;return false});
+  }
+  return gharibPromise;
+}
 const el=(tag,attrs={},...children)=>{
   const node=document.createElement(tag);
   for(const [name,value] of Object.entries(attrs)){
@@ -78,7 +119,14 @@ function ornament(canvas){
 }
 function hero(){return el("section",{class:"hero"},el("canvas",{"aria-hidden":"true"}),el("div",{class:"hero-copy"},el("div",{class:"eyebrow"},"برواية حفص عن عاصم"),el("h1",{},"وِرْد التسميع"),el("p",{},"أكمل من حفظك، ثم اكشف الآية وراجع المواضع المتشابهة.")))}
 function field(label,content,cls="form-row"){return el("fieldset",{class:cls},el("legend",{},label),content)}
-function selectMode(value){mode=value;refreshSetup("mode-"+(value==="unique"?"distinctive":value))}
+function selectMode(value){
+  mode=value;
+  const focusId="mode-"+(value==="unique"?"distinctive":value);
+  refreshSetup(focusId);
+  if((value==="parallel"||value==="distinctive")&&!parallelsReady){
+    ensureParallels().then(ok=>{if(ok&&currentView==="home")refreshSetup(focusId)});
+  }
+}
 function refreshSetup(focusId){
   const old=document.getElementById("setup");if(!old)return;
   old.replaceWith(setupPanel());if(focusId)document.getElementById(focusId)?.focus({preventScroll:true});
@@ -162,11 +210,13 @@ function practicePanel(){
 function shuffled(items){
   const out=[...items];for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out;
 }
-function startScoped(){
+async function startScoped(){
+  if(!parallelsReady)await ensureParallels();
   const ids=shuffled(engine.entryIds(scope,mode)).slice(0,5);
   startSession(ids.map(id=>engine.getCard(id,scope)),selectedLabel(),{...scope},false);
 }
-function startVerseRecall(verse){
+async function startVerseRecall(verse){
+  if(!parallelsReady)await ensureParallels();
   const range={kind:"surah",value:verse.s};
   const card=engine.getCard("completion|"+verse.id,range);
   if(card)startSession([card],verseRef(verse),range,false);
@@ -177,7 +227,8 @@ function startSession(cards,label,scopeAtStart,saved,directory=null){
   session={queue:cards.map(card=>({card,retry:false})),assigned,initial:assigned.size,settled:new Set(),mistakes:new Set(),attempts:0,label,scope:scopeAtStart,saved,directory,revealed:false,ended:false};
   go("session");
 }
-function startToday(){
+async function startToday(){
+  if(!parallelsReady)await ensureParallels();
   const cards=savedEntries(review.due()).map(entry=>entry.card);
   if(cards.length)startSession(cards,"مراجعة اليوم",null,true);
   else render();
@@ -244,8 +295,19 @@ function verseBox(v,label,s,...phrases){
     cursor=end;
   }
   text.push(v.text.slice(cursor));
+  const gharibBody=el("div",{class:"verse-gharib-body"},globalThis.QuranGharib?gharibEntry(v):hint("افتح القسم لعرض معاني الكلمات."));
+  const gharibDetails=el("details",{class:"verse-gharib"},el("summary",{},"غريب الآية"),gharibBody);
+  gharibDetails.addEventListener("toggle",()=>{
+    if(!gharibDetails.open||gharibDetails.dataset.loaded)return;
+    if(globalThis.QuranGharib){gharibDetails.dataset.loaded="1";gharibBody.replaceChildren(gharibEntry(v));return}
+    gharibBody.replaceChildren(hint("جارٍ تحميل معاني الكلمات…"));
+    ensureGharib().then(ok=>{
+      if(ok)gharibDetails.dataset.loaded="1";
+      gharibBody.replaceChildren(gharibEntry(v));
+    });
+  });
   return el("section",{class:"verse-box"},el("div",{class:"reference"},`${label} · ${verseRef(v)} `,loc),el("p",{class:"quran",dir:"rtl"},...text),
-    el("div",{class:"verse-tools"},globalThis.QuranAudio?.controls(v),el("details",{class:"verse-gharib"},el("summary",{},"غريب الآية"),gharibEntry(v))));
+    el("div",{class:"verse-tools"},globalThis.QuranAudio?.controls(v),gharibDetails));
 }
 function gharibEntry(v){
   if(!globalThis.QuranGharib)return hint("تعذّر تحميل معاني الكلمات. أعد تحميل الصفحة لفتح الشرح.");
@@ -254,7 +316,16 @@ function gharibEntry(v){
     cite(QuranGharib.source.title,sourceUrl||QuranGharib.source.url));
 }
 function gharibPage(verse){
-  if(!globalThis.QuranGharib){main.append(el("h1",{class:"page-title"},"غريب القرآن"),gharibEntry(verse));return}
+  if(!globalThis.QuranGharib){
+    const status=hint("جارٍ تحميل معاني الكلمات…");
+    main.append(el("h1",{class:"page-title"},"غريب القرآن"),status);
+    ensureGharib().then(ok=>{
+      if(currentView!=="gharib")return;
+      if(ok)render();
+      else status.textContent="تعذّر تحميل معاني الكلمات. أعد تحميل الصفحة لفتح الشرح.";
+    });
+    return;
+  }
   const choices=engine.availableScopes("surah");
   const surahSelect=el("select",{id:"gharib-surah",change:event=>go("gharib/"+event.target.value+"/1")},
     ...choices.map(({value,label})=>el("option",{value,selected:value===verse.s},ar(value)+" · "+label)));
@@ -397,6 +468,16 @@ function result(){
   el("div",{class:"actions"},s.directory?el("a",{href:"#parallels/"+s.directory,class:"btn primary"},"العودة إلى متشابهات السورة"):null,action("اختَر وِردًا جديدًا",()=>go("home"),s.directory?"btn":"btn primary"),el("a",{href:"#saved",class:"btn"},"افتح مراجعتي"))),storageNote()));
 }
 function directoryPage(surah){
+  if(!parallelsReady){
+    const status=hint("جارٍ تحميل بيانات المتشابهات…");
+    main.append(el("div",{class:"page-top"},el("h1",{class:"page-title"},"دليل المتشابهات")),status);
+    ensureParallels().then(ok=>{
+      if(currentView!=="parallels")return;
+      if(ok)render();
+      else status.textContent="تعذّر تحميل بيانات المتشابهات. أعد تحميل الصفحة.";
+    });
+    return;
+  }
   const range={kind:"surah",value:surah},name=data.surahs[surah-1];
   const cards=engine.parallelPositions(range);
   const select=el("select",{id:"directory-surah",change:e=>go("parallels/"+e.target.value)});
@@ -415,7 +496,57 @@ function directoryPage(surah){
       })):hint("لم تُدرج مقارنة لهذه السورة في الدليل بعد."),
       el("div",{class:"actions directory-nav"},surah>1?jump(surah-1,"السورة السابقة"):null,surah<114?jump(surah+1,"السورة التالية"):null)));
 }
+function backupPanel(){
+  if(!globalThis.QuranBackup)return null;
+  const input=el("input",{type:"file",accept:"application/json,.json",class:"visually-hidden",id:"backup-file"});
+  const statusEl=el("p",{class:"hint backup-status",role:"status"},backupStatus);
+  function exportBackup(){
+    const payload=QuranBackup.exportData(browserStorage);
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="mutashabihat-backup-"+globalThis.QuranReview.localDay(new Date())+".json";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    backupStatus="تم تنزيل ملف النسخة الاحتياطية.";
+    statusEl.textContent=backupStatus;
+    announce(backupStatus);
+  }
+  input.addEventListener("change",async()=>{
+    const file=input.files?.[0];
+    input.value="";
+    if(!file)return;
+    try{
+      const parsed=JSON.parse(await file.text());
+      const result=QuranBackup.importData(browserStorage,parsed);
+      backupStatus=`تم استيراد النسخة الاحتياطية (${ar(result.reviews)} موضع مراجعة).`;
+      if(!parallelsReady)await ensureParallels();
+      render();
+      announce(backupStatus);
+    }catch(error){
+      backupStatus=error?.message||"تعذّر قراءة ملف النسخة الاحتياطية.";
+      statusEl.textContent=backupStatus;
+      announce(backupStatus);
+    }
+  });
+  return el("section",{class:"panel backup-panel","aria-labelledby":"backup-title"},
+    el("h2",{id:"backup-title",class:"panel-title"},"النسخ الاحتياطي ونقل التقدّم"),
+    el("p",{class:"muted"},"احفظ نسخة من مواضع المراجعة ووِرد اليوم في ملف JSON، أو استعدها على متصفح أو جهاز آخر."),
+    el("div",{class:"actions"},action("تصدير التقدّم (JSON)",exportBackup,"btn"),action("استيراد نسخة احتياطية",()=>input.click(),"btn"),input),
+    statusEl);
+}
 function savedPage(){
+  if(!parallelsReady&&review.list().length){
+    const status=hint("جارٍ تحميل مواضع المراجعة…");
+    main.append(el("div",{class:"page-top"},el("h1",{class:"page-title"},"مراجعتي")),status);
+    ensureParallels().then(ok=>{
+      if(currentView!=="saved")return;
+      if(ok)render();
+      else status.textContent="تعذّر تحميل بيانات المتشابهات. أعد تحميل الصفحة.";
+    });
+    return;
+  }
   const saved=savedEntries(), due=savedEntries(review.due());
   const dueIds=new Set(due.map(entry=>entry.row.id));
   const dateLabel=day=>new Intl.DateTimeFormat("ar-EG",{day:"numeric",month:"long",year:"numeric"}).format(new Date(day+"T12:00:00"));
@@ -439,9 +570,13 @@ function savedPage(){
       el("div",{},el("h2",{},savedTitle(card)),hint(modeNames[card.mode]+" · "+(dueIds.has(row.id)?"حان موعد المراجعة":"المراجعة القادمة: "+dateLabel(row.due)))),
       el("div",{class:"actions"},action("تسميع الموضع",()=>startSession([card],"مراجعتي",null,true)),action("إزالة من مراجعتي",()=>removeSaved(card.id),"text-link"))))));
   }
+  main.append(backupPanel());
   if(review.warning())main.append(storageNote());
 }
 function sourcesPage(){
+  if(!globalThis.QuranGharib){
+    ensureGharib().then(ok=>{if(ok&&currentView==="sources")render()});
+  }
   const section=(title,...content)=>el("section",{class:"ref-section"},el("h2",{},title),...content);
   const p=(...args)=>el("p",{},...args);
   main.append(el("div",{class:"page-top"},el("h1",{class:"page-title"},"مصادر التطبيق")),el("div",{class:"sources-grid"},
@@ -495,4 +630,17 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshRev
 watchMidnight();
 let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{const canvas=main.querySelector("canvas");if(canvas)ornament(canvas)},100)});
 render();
+if(!parallelsReady){
+  setTimeout(()=>{
+    ensureParallels().then(ok=>{
+      if(!ok)return;
+      updateNav();
+      if(currentView==="home"&&review.list().length)render();
+      else if(currentView==="home"&&(mode==="parallel"||mode==="distinctive"))refreshSetup();
+    });
+  },0);
+}
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").catch(()=>{})});
+}
 })();

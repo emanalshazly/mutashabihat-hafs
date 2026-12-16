@@ -12,15 +12,22 @@ if(process.argv[2]==="--open"){
   openOnWindows().catch(error=>{console.error(error.message);process.exitCode=1});
   return;
 }
+const lazy=require(path.join(root,"data/scripts.js"));
 const files=new Map(Object.entries({
   "/":"index.html","/index.html":"index.html","/styles.css":"styles.css",
+  "/manifest.webmanifest":"manifest.webmanifest","/sw.js":"sw.js",
+  "/icon.svg":"icon.svg","/apple-touch-icon.png":"apple-touch-icon.png",
+  "/icons/icon-192.png":"icons/icon-192.png","/icons/icon-512.png":"icons/icon-512.png",
   "/assets/Amiri-Regular.ttf":"assets/Amiri-Regular.ttf","/assets/AmiriQuran.ttf":"assets/AmiriQuran.ttf",
   "/assets/NotoSansArabic-Regular.ttf":"assets/NotoSansArabic-Regular.ttf","/assets/Amiri-OFL.txt":"assets/Amiri-OFL.txt","/assets/Noto-OFL.txt":"assets/Noto-OFL.txt"
 }));
 for(const match of entry.matchAll(/<script defer src="\.\/((?:data\/)?[\w-]+\.js)"><\/script>/g)){
   files.set("/"+match[1],match[1]);
 }
-const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".ttf":"font/ttf",".txt":"text/plain; charset=utf-8"};
+for(const file of [...lazy.parallels,lazy.gharib]){
+  files.set("/"+file,file);
+}
+const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".ttf":"font/ttf",".txt":"text/plain; charset=utf-8",".webmanifest":"application/manifest+json; charset=utf-8",".svg":"image/svg+xml",".png":"image/png"};
 const port=Number(process.argv[2]||localPort);
 const host=process.argv[3]||"0.0.0.0";
 const server=http.createServer((req,res)=>{

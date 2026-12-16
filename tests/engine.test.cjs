@@ -8,6 +8,10 @@ const entry = readFileSync(join(__dirname, "../index.html"), "utf8");
 for (const match of entry.matchAll(/<script defer src="\.\/(data\/[\w-]+\.js)"><\/script>/g)) {
   require(join(__dirname, "..", match[1]));
 }
+const lazy = require("../data/scripts.js");
+for (const file of [...lazy.parallels, lazy.gharib]) {
+  require(join(__dirname, "..", file));
+}
 const data = globalThis.QURAN_DATA;
 const lessons = globalThis.QURAN_LESSONS;
 const engine = createEngine(data, lessons);

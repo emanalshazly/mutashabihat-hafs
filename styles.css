@@ -162,3 +162,6 @@ select{width:100%;min-height:47px;padding:6px 13px 6px 38px;border:1px solid #cb
 .recitation-fields .select-wrap{display:block}
 @media(min-width:541px) and (max-width:860px){.head-inner{flex-direction:column;gap:0}.head-inner nav{justify-content:center;gap:1.2rem;min-height:2.8rem}.wordmark{margin-top:5px}}
 @media(max-width:540px){.head-inner nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:auto;gap:0 6px;padding-bottom:4px}.head-inner nav a{justify-content:center;min-height:34px;white-space:nowrap}}
+.backup-panel{margin-top:20px}
+.backup-panel .muted{margin-block:8px 14px}
+.backup-status{margin-top:10px;min-height:1.2em}

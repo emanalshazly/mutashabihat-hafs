@@ -14,11 +14,17 @@ if ((Test-Path -LiteralPath $releaseRoot) -and @(Get-ChildItem -LiteralPath $rel
 
 $files = @(
     'index.html', 'styles.css', 'THIRD-PARTY-NOTICES.md',
+    'manifest.webmanifest', 'sw.js', 'icon.svg',
+    'icons/icon-192.png', 'icons/icon-512.png',
     'assets/Amiri-Regular.ttf', 'assets/AmiriQuran.ttf',
     'assets/NotoSansArabic-Regular.ttf', 'assets/Amiri-OFL.txt', 'assets/Noto-OFL.txt'
 )
 $entry = [IO.File]::ReadAllText((Join-Path $sourceRoot 'index.html'))
 foreach ($script in [regex]::Matches($entry, '<script defer src="\./((?:data/)?[\w-]+\.js)"></script>')) {
+    $files += $script.Groups[1].Value
+}
+$lazyManifest = [IO.File]::ReadAllText((Join-Path $sourceRoot 'data/scripts.js'))
+foreach ($script in [regex]::Matches($lazyManifest, '"(data/[\w-]+\.js)"')) {
     $files += $script.Groups[1].Value
 }
 foreach ($icon in @('favicon.ico', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png')) {

@@ -8,6 +8,9 @@ const entry = readFileSync(join(root, "index.html"), "utf8");
 for (const [, file] of entry.matchAll(/<script defer src="\.\/(data\/[\w-]+\.js)"><\/script>/g)) {
   if (!file.includes("gharib")) require(join(root, file));
 }
+for (const file of require("../data/scripts.js").parallels) {
+  require(join(root, file));
+}
 const data = globalThis.QURAN_DATA;
 const lessons = globalThis.QURAN_LESSONS.parallels;
 const key = (a, b) => [a, b].sort().join("|");
