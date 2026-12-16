@@ -230,3 +230,31 @@ html[data-theme="dark"] .locate-choice.choice-correct{background:#1e3f2d;border-
 html[data-theme="dark"] .locate-choice.choice-wrong{background:#422320;border-color:#c06a60;color:#fbdad6}
 html[data-theme="dark"] .locate-feedback.ok{color:#8ad4a7}
 html[data-theme="dark"] .locate-feedback.miss{color:#f09c93}
+.mushaf-panel{max-width:860px;margin-inline:auto}
+.mushaf-tools{margin-block:12px 16px}
+.mushaf-sheet{background:#fbfaf1;border:1px solid var(--border);border-radius:14px;padding:clamp(18px,3.5vw,34px);text-align:justify;text-align-last:center}
+.mushaf-surah-head{text-align:center;margin:8px 0 12px;padding:8px 14px;border:1px solid #c9b98c;border-radius:10px;background:#f3eedb}
+.mushaf-surah-head h2{font:28px/1.4 var(--serif);color:var(--deep)}
+.mushaf-basmalah{text-align:center;margin:0 0 12px;font-size:1.35rem;color:var(--green)}
+.mushaf-flow{line-height:2.35;margin:0 0 12px}
+.mushaf-ayah{cursor:pointer;border-radius:6px;transition:background .15s}
+.mushaf-ayah:hover{background:#ece8d5}
+.mushaf-ayah.has-parallel{text-decoration:underline dotted #b39252;text-underline-offset:7px}
+.ayah-num{color:var(--gold);font-size:.82em;white-space:nowrap}
+.mushaf-sheet.hide-verses .mushaf-ayah:not(.revealed){color:transparent;background:#e4e0cc;border-radius:6px;user-select:none}
+.mushaf-sheet.hide-verses .mushaf-ayah:not(.revealed) .ayah-num{color:var(--gold)}
+.mushaf-nav{justify-content:space-between;margin-top:18px}
+.plan-panel,.reminder-panel{margin-top:18px}
+.plan-config{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:14px}
+.plan-config input,.reminder-row input{width:100%;min-height:44px;padding:6px 12px;border:1px solid #cbd4c5;border-radius:9px;background:var(--white);color:var(--ink);font:inherit}
+.plan-rows{display:grid;gap:10px;margin-top:16px}
+.plan-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:12px;border:1px solid var(--border);background:var(--paper);flex-wrap:wrap}
+.plan-row.is-done{border-color:#6da37f;background:#edf5ee}
+.reminder-row{max-width:220px;margin:12px 0 14px}
+.reminder-status{margin-top:10px}
+html[data-theme="dark"] .mushaf-sheet{background:#141f1a}
+html[data-theme="dark"] .mushaf-surah-head{background:#1d2b24;border-color:#4b5d49}
+html[data-theme="dark"] .mushaf-ayah:hover{background:#21322a}
+html[data-theme="dark"] .mushaf-sheet.hide-verses .mushaf-ayah:not(.revealed){background:#26362e}
+html[data-theme="dark"] .plan-config input,html[data-theme="dark"] .reminder-row input{background:#121c18;border-color:#31453c;color:#e5ebe4}
+html[data-theme="dark"] .plan-row.is-done{background:#1c3326;border-color:#4d8a65}

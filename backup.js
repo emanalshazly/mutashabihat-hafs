@@ -6,6 +6,8 @@
   const PRACTICE_GOAL_KEY = PRACTICE_PREFIX + "goal";
   const PRACTICE_HISTORY_KEY = PRACTICE_PREFIX + "history";
   const NOTES_PREFIX = "mutashabihat.notes.v1:";
+  const PLAN_KEY = "mutashabihat.plan.v1";
+  const REMINDER_KEY = "mutashabihat.reminder.v1";
   const AUDIO_KEY = "mutashabihat.audio.v1";
   const PREFS_KEY = "mutashabihat.prefs.v1";
   const VALID_GOALS = [1, 3, 5, 10];
@@ -52,6 +54,8 @@
     let goal = null;
     let audio = null;
     let prefs = null;
+    let plan = null;
+    let reminder = null;
 
     if (storage) {
       for (let i = 0; i < storage.length; i++) {
@@ -79,6 +83,10 @@
           const id = identity(key.slice(NOTES_PREFIX.length));
           const clean = typeof raw === "string" ? raw.trim().slice(0, 500) : "";
           if (id && clean) notes[id] = clean;
+        } else if (key === PLAN_KEY) {
+          try { const parsed = JSON.parse(raw); if (parsed && typeof parsed === "object") plan = parsed; } catch {}
+        } else if (key === REMINDER_KEY) {
+          try { const parsed = JSON.parse(raw); if (parsed && typeof parsed === "object") reminder = parsed; } catch {}
         } else if (key === AUDIO_KEY) {
           try {
             const parsed = JSON.parse(raw);
@@ -108,6 +116,8 @@
       reviews,
       practice: { goal, days, history },
       notes,
+      plan,
+      reminder,
       audio,
       prefs
     };
@@ -181,6 +191,14 @@
           notesCount++;
         }
       }
+    }
+
+    if (payload.plan && typeof payload.plan === "object") {
+      storage.setItem(PLAN_KEY, JSON.stringify(payload.plan));
+    }
+
+    if (payload.reminder && typeof payload.reminder === "object") {
+      storage.setItem(REMINDER_KEY, JSON.stringify(payload.reminder));
     }
 
     if (payload.audio && typeof payload.audio === "object" &&

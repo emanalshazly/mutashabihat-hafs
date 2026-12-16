@@ -13,6 +13,8 @@ try{browserStorage=window.localStorage}catch{}
 const review=globalThis.QuranReview?.createStore({storage:browserStorage});
 const practice=globalThis.QuranPractice.createTracker(browserStorage);
 const notes=globalThis.QuranNotes?.createStore({storage:browserStorage});
+const planner=globalThis.QuranPlan?.createPlanner({storage:browserStorage});
+const reminder=globalThis.QuranReminder?.createReminder({storage:browserStorage});
 const cardIdentity=globalThis.QuranReview?.identity;
 const lazyScripts=globalThis.QURAN_LAZY_SCRIPTS||{parallels:[],gharib:"data/gharib.js"};
 const loadedScripts=new Map();
@@ -707,6 +709,7 @@ function savedPage(){
     today.append(el("p",{class:"muted"},"إذا حفظت آيتين للمراجعة، فستراجعهما في الجلسة نفسها. وستظهران هنا ابتداءً من الغد حتى تراجعهما."));
   }
   main.append(today);
+  if(planner)main.append(planPanel());
   const confused=saved.filter(entry=>(entry.row.lapses||0)>=1).sort((a,b)=>(b.row.lapses||0)-(a.row.lapses||0)).slice(0,5);
   if(confused.length){
     const missText=n=>n===1?"مرة واحدة":n===2?"مرتان":n<=10?`${ar(n)} مرات`:`${ar(n)} مرة`;
@@ -727,8 +730,170 @@ function savedPage(){
       el("div",{},el("h2",{},savedTitle(card)),hint(modeNames[card.mode]+" · "+(dueIds.has(row.id)?"حان موعد المراجعة":"المراجعة القادمة: "+dateLabel(row.due)))),
       el("div",{class:"actions"},action("تسميع الموضع",()=>startSession([card],"مراجعتي",null,true)),action("إزالة من مراجعتي",()=>removeSaved(card.id),"text-link"))))));
   }
+  if(reminder)main.append(reminderPanel());
   main.append(backupPanel());
   if(review.warning())main.append(storageNote());
+}
+function planPanel(){
+  const p=planner.todayPlan();
+  const rangeText=part=>part.start===part.end?"صفحة "+ar(part.start):`صفحة ${ar(part.start)} – ${ar(part.end)}`;
+  const panel=el("section",{class:"panel plan-panel","aria-labelledby":"plan-title"},
+    el("div",{class:"directory-title"},
+      el("div",{},el("h2",{id:"plan-title",class:"panel-title"},"خطة الحفظ (سبق · سبقي · منزل)"),
+        hint("نظّم وردك اليومي على صفحات مصحف المدينة (٦٠٤ صفحة).")),
+      action(p.enabled?"إيقاف الخطة":"تفعيل الخطة",()=>{planner.setConfig({enabled:!p.enabled});render();announce(p.enabled?"أُوقفت خطة الحفظ.":"فُعّلت خطة الحفظ.")},p.enabled?"btn":"btn primary")));
+  if(!p.enabled)return panel;
+  const pageInput=el("input",{type:"number",id:"plan-page",min:"1",max:"604",value:p.currentPage,change:e=>{
+    planner.setConfig({currentPage:Number(e.target.value)});render();
+  }});
+  const sabqiSel=el("select",{id:"plan-sabqi",change:e=>{planner.setConfig({sabqiWindow:Number(e.target.value)});render()}},
+    ...[3,5,7,10].map(n=>el("option",{value:n,selected:n===p.sabqiWindow},ar(n)+" صفحات")));
+  const manzilSel=el("select",{id:"plan-manzil",change:e=>{planner.setConfig({manzilCycle:Number(e.target.value)});render()}},
+    ...[7,14,30].map(n=>el("option",{value:n,selected:n===p.manzilCycle},ar(n)+" يومًا")));
+  panel.append(el("div",{class:"plan-config"},
+    el("div",{},el("label",{class:"field-label",for:"plan-page"},"صفحة السبق الحالية"),pageInput),
+    el("div",{},el("label",{class:"field-label",for:"plan-sabqi"},"نطاق السبقي"),el("div",{class:"select-wrap"},sabqiSel)),
+    el("div",{},el("label",{class:"field-label",for:"plan-manzil"},"دورة المنزل"),el("div",{class:"select-wrap"},manzilSel))));
+  const rows=el("div",{class:"plan-rows"});
+  const addRow=(key,title,desc,part,extra=null)=>{
+    if(!part)return;
+    rows.append(el("div",{class:"plan-row"+(part.done?" is-done":"")},
+      el("div",{},el("strong",{},title+" · "+rangeText(part)),hint(desc)),
+      el("div",{class:"actions"},
+        el("a",{class:"btn",href:"#mushaf/"+part.start},"افتح في المصحف"),
+        action(part.done?"أُنجز ✓":"تحديد كمنجز",()=>{planner.toggleDone(key);render();announce(part.done?"أُلغي التحديد.":"أُنجز ورد "+title+".")},part.done?"btn":"btn primary"),
+        extra)));
+  };
+  addRow("sabaq","السبق","الحفظ الجديد اليوم",p.sabaq,
+    p.sabaq.done&&p.currentPage<604?action("الانتقال لصفحة "+ar(p.currentPage+1),()=>{planner.advancePage();render();announce("انتقلت خطة الحفظ للصفحة التالية.")},"text-link"):null);
+  addRow("sabqi","السبقي","مراجعة الحفظ القريب",p.sabqi);
+  addRow("manzil","المنزل","مراجعة المحفوظ القديم",p.manzil);
+  panel.append(rows);
+  return panel;
+}
+function showReminderNotice(title,body){
+  if(typeof Notification==="undefined"||Notification.permission!=="granted")return false;
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.getRegistration().then(reg=>{
+      if(reg?.showNotification)reg.showNotification(title,{body,dir:"rtl",lang:"ar",icon:"./icons/icon-192.png"});
+      else new Notification(title,{body,dir:"rtl",lang:"ar"});
+    }).catch(()=>{try{new Notification(title,{body,dir:"rtl",lang:"ar"})}catch{}});
+  }else{
+    try{new Notification(title,{body,dir:"rtl",lang:"ar"})}catch{}
+  }
+  return true;
+}
+function checkReminder(){
+  if(!reminder)return;
+  const {today,goal}=practice.snapshot();
+  const dueCount=review.due().length;
+  if(!reminder.isDue({todayCount:today,goal,dueCount}))return;
+  const remaining=Math.max(0,goal-today);
+  const parts=[];
+  if(remaining>0)parts.push("متبقٍّ لإتمام وِردك اليوم "+ar(remaining)+" آيات");
+  if(dueCount>0)parts.push("لديك "+ar(dueCount)+" موضع مستحق للمراجعة");
+  if(showReminderNotice("وِرد التسميع اليومي",parts.join("، ")+".")){
+    reminder.markNotified();
+  }
+}
+function reminderPanel(){
+  const cfg=reminder.getConfig();
+  const supported=typeof Notification!=="undefined";
+  const perm=supported?Notification.permission:"unsupported";
+  const statusEl=el("p",{class:"hint reminder-status",role:"status"},
+    !supported?"المتصفح الحالي لا يدعم إشعارات التنبيه.":
+    perm==="denied"?"إشعارات المتصفح محظورة. يمكنك تفعيلها من إعدادات المتصفح.":
+    cfg.enabled?"التذكير اليومي مفعّل الساعة "+cfg.time+".":"فعّل التذكير اليومي ليصلك تنبيه بوِردك ومراجعاتك المستحقة.");
+  const timeInput=el("input",{type:"time",id:"reminder-time",value:cfg.time,change:e=>{
+    reminder.setConfig({time:e.target.value});
+    statusEl.textContent="حُدّث وقت التذكير إلى "+e.target.value+".";
+    announce(statusEl.textContent);
+  }});
+  const toggleBtn=action(cfg.enabled?"إيقاف التذكير":"تفعيل التذكير اليومي",async()=>{
+    if(cfg.enabled){reminder.setConfig({enabled:false});render();announce("أُوقف التذكير اليومي.");return}
+    if(!supported){statusEl.textContent="المتصفح الحالي لا يدعم الإشعارات.";return}
+    let permission=Notification.permission;
+    if(permission==="default"){try{permission=await Notification.requestPermission()}catch{}}
+    if(permission!=="granted"){
+      statusEl.textContent="لم يُمنح إذن الإشعارات. اسمح بالإشعارات من إعدادات المتصفح.";
+      announce(statusEl.textContent);
+      return;
+    }
+    reminder.setConfig({enabled:true,time:timeInput.value});
+    render();
+    announce("فُعّل التذكير اليومي.");
+  },cfg.enabled?"btn":"btn primary");
+  const testBtn=cfg.enabled&&perm==="granted"?action("تجربة الإشعار",()=>{
+    showReminderNotice("وِرد التسميع اليومي","هذا إشعار تجريبي لتأكيد عمل التذكير اليومي.");
+    statusEl.textContent="أُرسل إشعار تجريبي.";
+  },"btn"):null;
+  return el("section",{class:"panel reminder-panel","aria-labelledby":"reminder-title"},
+    el("h2",{id:"reminder-title",class:"panel-title"},"التذكير اليومي"),
+    el("div",{class:"reminder-row"},el("label",{class:"field-label",for:"reminder-time"},"وقت التذكير"),timeInput),
+    el("div",{class:"actions"},toggleBtn,testBtn),
+    statusEl);
+}
+function mushafPage(pageNum){
+  const totalPages=engine.pageCount||604;
+  const page=Math.max(1,Math.min(totalPages,Number(pageNum)||1));
+  try{browserStorage?.setItem("mutashabihat.mushaf.v1",String(page))}catch{}
+  const verses=engine.pageVerses(page);
+  const first=verses[0];
+  const pageSel=el("select",{id:"mushaf-page",change:e=>go("mushaf/"+e.target.value)},
+    ...Array.from({length:totalPages},(_,i)=>el("option",{value:i+1,selected:i+1===page},"صفحة "+ar(i+1))));
+  const surahSel=el("select",{id:"mushaf-surah",change:e=>go("mushaf/"+engine.pageOfSurah(Number(e.target.value)))},
+    ...engine.availableScopes("surah").map(({value,label})=>el("option",{value,selected:first&&value===first.s},ar(value)+" · "+label)));
+  let hiddenMode=false;
+  const sheet=el("div",{class:"mushaf-sheet",dir:"rtl"});
+  const hideBtn=action("إخفاء الآيات للتسميع",()=>{
+    hiddenMode=!hiddenMode;
+    sheet.classList.toggle("hide-verses",hiddenMode);
+    sheet.querySelectorAll(".mushaf-ayah.revealed").forEach(n=>n.classList.remove("revealed"));
+    hideBtn.textContent=hiddenMode?"إظهار جميع الآيات":"إخفاء الآيات للتسميع";
+    hideBtn.setAttribute("aria-pressed",String(hiddenMode));
+    announce(hiddenMode?"أُخفيت الآيات. اضغط على أي آية لكشفها.":"ظهرت جميع الآيات.");
+  },"btn",{"aria-pressed":"false"});
+  const practicePageBtn=action("سمّع هذه الصفحة",async()=>{
+    if(!parallelsReady)await ensureParallels();
+    const cards=verses.map(v=>engine.getCard("completion|"+v.id,{kind:"surah",value:v.s})).filter(Boolean);
+    if(cards.length)startSession(cards,"صفحة "+ar(page),null,false);
+  },"btn primary");
+
+  let currentBlock=null;
+  for(const v of verses){
+    if(v.a===1){
+      sheet.append(el("div",{class:"mushaf-surah-head"},el("h2",{},"سورة "+v.surahName)));
+      if(v.s!==1&&v.s!==9){
+        sheet.append(el("p",{class:"mushaf-basmalah quran"},"بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"));
+      }
+      currentBlock=null;
+    }
+    if(!currentBlock){
+      currentBlock=el("p",{class:"mushaf-flow quran"});
+      sheet.append(currentBlock);
+    }
+    const hasPar=engine.hasParallels(v.id);
+    const ayahSpan=el("span",{class:"mushaf-ayah"+(hasPar?" has-parallel":""),title:hasPar?"لهذه الآية مواضع متشابهة — اضغط للتسميع أو الكشف":null},
+      v.text+" ",el("span",{class:"ayah-num"},"﴿"+ar(v.a)+"﴾")," ");
+    ayahSpan.addEventListener("click",()=>{
+      if(sheet.classList.contains("hide-verses")){ayahSpan.classList.toggle("revealed");return}
+      startVerseRecall(v);
+    });
+    currentBlock.append(ayahSpan);
+  }
+
+  const nav=el("div",{class:"actions mushaf-nav"},
+    page>1?el("a",{class:"btn",href:"#mushaf/"+(page-1)},"الصفحة السابقة"):null,
+    page<totalPages?el("a",{class:"btn primary",href:"#mushaf/"+(page+1)},"الصفحة التالية"):null);
+  main.append(
+    el("div",{class:"page-top"},el("div",{},el("h1",{class:"page-title"},"المصحف الشريف"),
+      hint(first?`صفحة ${ar(page)} من ${ar(totalPages)} · الجزء ${ar(first.juz)} · الحزب ${ar(first.hizb)} · اضغط على أي آية لتسميعها.`:""))),
+    el("section",{class:"panel mushaf-panel"},
+      el("div",{class:"study-selectors"},
+        el("div",{},el("label",{class:"field-label",for:"mushaf-surah"},"السورة"),el("div",{class:"select-wrap"},surahSel)),
+        el("div",{},el("label",{class:"field-label",for:"mushaf-page"},"الصفحة"),el("div",{class:"select-wrap"},pageSel))),
+      el("div",{class:"actions mushaf-tools"},practicePageBtn,hideBtn),
+      sheet,nav));
 }
 function sourcesPage(){
   if(!globalThis.QuranGharib){
@@ -743,7 +908,7 @@ function sourcesPage(){
       p(QuranGharib.source.publisher+" · إصدار بيانات الفهرسة "+QuranGharib.source.release),
       p(cite("قراءة المصدر",QuranGharib.source.url)," · ",cite("رخصة بيانات الموسوعة القرآنية",QuranGharib.source.licenseUrl))):null,
     section("التلاوات",p("تلاوات برواية حفص عن عاصم تُبثّ عند الطلب من مكتبة Al Quran Cloud."),p(cite("مكتبة التلاوات","https://alquran.cloud/cdn")," · ",cite("شروط استخدام التسجيلات","https://alquran.cloud/terms-and-conditions"))),
-    section("نص المصحف وتقسيماته",p("نص حفص عن عاصم بالرسم العثماني من مشروع تنزيل. أُخذت حدود السور والأجزاء والأحزاب والأرباع من بيانات المشروع."),p(cite("مشروع تنزيل","https://tanzil.net")," · ",cite("ترخيص النص","https://tanzil.net/docs/Text_License")," · ",cite("بيانات التقسيم","https://tanzil.net/docs/quran_metadata"))),
+    section("نص المصحف وتقسيماته",p("نص حفص عن عاصم بالرسم العثماني من مشروع تنزيل. أُخذت حدود السور والأجزاء والأحزاب والأرباع والصفحات من بيانات المشروع."),p(cite("مشروع تنزيل","https://tanzil.net")," · ",cite("ترخيص النص","https://tanzil.net/docs/Text_License")," · ",cite("بيانات التقسيم","https://tanzil.net/docs/quran_metadata"))),
     section("المتشابهات والانفراد بين النظائر",
       p("تجد تحت كل مقارنة تفسير الآيتين في «المختصر في تفسير القرآن الكريم» الصادر عن مركز تفسير. إذا تناول أحد كتب المتشابه اللفظي الموضع، تجد رابط المسألة في المكتبة الشاملة. وفي المقارنات المستخرجة بمقابلة ألفاظ المصحف، توثّق روابط التفسير سياق الآيتين. إذا تطابقت الآيتان في التلاوة، يبيّن الشرح ما يسبق كل موضع أو ما يليه."),
       p("من مصادر اختيار المواضع فهرس «المتشابهات – نظائر كل آية» من الموسوعة القرآنية بمركز أصول، إصدار ٥ ديسمبر ٢٠٢٦. ",cite("بيانات الموسوعة القرآنية","https://quranpedia.net/dumps")," · ",cite("رخصة البيانات","https://quranpedia.net/dumps/LICENSE.md")),
@@ -756,17 +921,20 @@ function render(){
   const requested=location.hash.slice(1)||"home";
   const directoryMatch=/^parallels\/(\d{1,3})$/.exec(requested);
   const directorySurah=Number(directoryMatch?.[1]);
+  const mushafMatch=/^mushaf(?:\/(\d{1,3}))?$/.exec(requested);
+  const lastMushaf=Number(browserStorage?.getItem("mutashabihat.mushaf.v1")||1);
+  const mushafNum=mushafMatch?Math.max(1,Math.min(604,Number(mushafMatch[1]||lastMushaf)||1)):0;
   const gharibMatch=/^gharib(?:\/(\d{1,3})\/(\d{1,3}))?$/.exec(requested);
   const gharibVerse=gharibMatch&&(engine.getVerse(gharibMatch[1]+":"+gharibMatch[2])||engine.getVerse("1:1"));
-  currentView=directorySurah>=1&&directorySurah<=114?"parallels":gharibVerse?"gharib":["saved","sources","session","result","audio"].includes(requested)?requested:"home";
+  currentView=directorySurah>=1&&directorySurah<=114?"parallels":mushafNum?"mushaf":gharibVerse?"gharib":["saved","sources","session","result","audio"].includes(requested)?requested:"home";
   const hasActiveSession=session&&!session.ended&&(session.locate?session.questions?.length:session.queue?.length);
   if(currentView==="session"&&!hasActiveSession)currentView=session?.ended?"result":"home";
   if(currentView==="result"&&!session?.ended)currentView="home";
   globalThis.QuranAudio?.stop();
   main.replaceChildren();updateNav();
-  ({home,parallels:()=>directoryPage(directorySurah),saved:savedPage,sources:sourcesPage,session:activeSession,result,
+  ({home,mushaf:()=>mushafPage(mushafNum),parallels:()=>directoryPage(directorySurah),saved:savedPage,sources:sourcesPage,session:activeSession,result,
     audio:()=>globalThis.QuranAudio?main.append(QuranAudio.library(engine,startVerseRecall)):main.append(el("h1",{class:"page-title"},"مكتبة التلاوات"),hint("تعذّر تحميل المكتبة. أعد تحميل الصفحة لفتح التلاوات.")),gharib:()=>gharibPage(gharibVerse)})[currentView]();
-  document.title=`${({home:"وِرد التسميع",parallels:"متشابهات سورة "+data.surahs[directorySurah-1],saved:"مراجعتي",sources:"المصادر",session:"جلسة التسميع",result:"ملخّص الجلسة",audio:"مكتبة التلاوات",gharib:"غريب القرآن"})[currentView]} | متشابهات القرآن`;
+  document.title=`${({home:"وِرد التسميع",mushaf:"المصحف · صفحة "+ar(mushafNum),parallels:"متشابهات سورة "+data.surahs[directorySurah-1],saved:"مراجعتي",sources:"المصادر",session:"جلسة التسميع",result:"ملخّص الجلسة",audio:"مكتبة التلاوات",gharib:"غريب القرآن"})[currentView]} | متشابهات القرآن`;
 }
 if(!engine||!data?.verses?.length||!lessons){main.replaceChildren(el("p",{class:"loading",role:"alert"},"تعذّر تحميل بيانات المصحف. أعد فتح الصفحة بعد اكتمال التحميل."));return}
 if(!review){main.replaceChildren(el("p",{class:"loading",role:"alert"},"تعذّر تحميل المراجعة. أعد تحميل الصفحة لبدء التسميع."));return}
@@ -784,8 +952,10 @@ function watchMidnight(){
   next.setHours(24,0,0,0);
   setTimeout(()=>{refreshReviewDate();watchMidnight()},next-now);
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshReviewDate()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshReviewDate();checkReminder()}});
 watchMidnight();
+setInterval(checkReminder,60000);
+setTimeout(checkReminder,2000);
 let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{const canvas=main.querySelector("canvas");if(canvas)ornament(canvas)},100)});
 const prefsKey="mutashabihat.prefs.v1";
 const fontSteps=["normal","large","xlarge"];

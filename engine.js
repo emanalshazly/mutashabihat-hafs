@@ -81,11 +81,26 @@
       map.set(key, (map.get(key) || 0) + 1);
     }
 
+    const pageBounds = Array.isArray(global.QURAN_PAGES) ? global.QURAN_PAGES : [];
+    const byPage = new Map();
+    const surahFirstPage = new Map();
+    let currentPage = 0;
+
     for (const [s, a, quarter, text] of data.verses) {
+      while (currentPage < pageBounds.length &&
+             (s > pageBounds[currentPage][0] || (s === pageBounds[currentPage][0] && a >= pageBounds[currentPage][1]))) {
+        currentPage++;
+      }
+      const page = currentPage || 1;
       const id = s + ":" + a;
-      const verse = { id, s, a, quarter, juz: Math.ceil(quarter / 8), hizb: Math.ceil(quarter / 4), text, surahName: data.surahs[s - 1] };
+      const verse = { id, s, a, quarter, page, juz: Math.ceil(quarter / 8), hizb: Math.ceil(quarter / 4), text, surahName: data.surahs[s - 1] };
       byId.set(id, verse);
       verses.push(verse);
+      if (pageBounds.length) {
+        if (!byPage.has(page)) byPage.set(page, []);
+        byPage.get(page).push(verse);
+        if (!surahFirstPage.has(s)) surahFirstPage.set(s, page);
+      }
       byAnchor.set(id, {});
       related.set(id, []);
       for (const [kind, map] of scopes) {
@@ -244,6 +259,10 @@
     }
     return {
       method, availableScopes, addParallels,
+      pageCount: pageBounds.length,
+      pageVerses: page => byPage.get(Number(page)) || [],
+      pageOfSurah: surah => surahFirstPage.get(Number(surah)) || 1,
+      hasParallels: id => (related.get(id)?.length || 0) > 0,
       getVerse: id => byId.get(id) || null,
       list: (scope, mode) => Array.from(selection(scope, mode), e => makeCard(e, scope)),
       entryIds: (scope, mode) => Array.from(selection(scope, mode), e => e.id),

@@ -1,7 +1,7 @@
 /* Service Worker for وِرد التسميع | متشابهات القرآن */
 "use strict";
 
-const CACHE_NAME = "mutashabihat-hafs-v3";
+const CACHE_NAME = "mutashabihat-hafs-v4";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -16,11 +16,14 @@ const CORE_ASSETS = [
   "./assets/NotoSansArabic-Regular.ttf",
   "./data/scripts.js",
   "./data/quran.js",
+  "./data/pages.js",
   "./data/lessons.js",
   "./engine.js",
   "./review.js",
   "./practice.js",
   "./notes.js",
+  "./plan.js",
+  "./reminder.js",
   "./backup.js",
   "./audio.js",
   "./app.js"
