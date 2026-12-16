@@ -207,3 +207,26 @@ html[data-theme="dark"] .verse-tools summary{color:#8fc8aa}
 html[data-theme="dark"] .title-line::after,html[data-theme="dark"] .config-action,html[data-theme="dark"] .side-rule,html[data-theme="dark"] .self-rate,html[data-theme="dark"] .verse-tools{border-color:#2b3d35;background-color:transparent}
 html[data-theme="dark"] .title-line::after{background:#2b3d35}
 @media(max-width:540px){.head-brand{width:100%;justify-content:space-between}.wordmark{font-size:28px}}
+.mode-grid .mode-wide{grid-column:1 / -1}
+.cloze-active .quran mark:not(.revealed){color:transparent;background:#d6cfb3;border:1px dashed #8f7742;cursor:pointer;user-select:none;padding-inline:4px}
+.cloze-active .quran mark.revealed{cursor:pointer}
+.pair-note{margin-top:12px;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--paper)}
+.pair-note summary{cursor:pointer;font-weight:bold;color:var(--green);font-size:.9rem}
+.pair-note-body{margin-top:10px}
+.pair-note-input{width:100%;font:inherit;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--white);color:var(--ink);resize:vertical}
+.locate-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:16px}
+.locate-choice{justify-content:flex-start;text-align:start}
+.locate-choice.choice-correct{background:#dff0e4;border-color:#4b8a63;color:#154229;opacity:1}
+.locate-choice.choice-wrong{background:#f7e2df;border-color:#b8584d;color:#6e241c;opacity:1}
+.locate-feedback{margin-top:14px;font-weight:bold}
+.locate-feedback.ok{color:#1f5e3b}
+.locate-feedback.miss{color:#94352b}
+.locate-next{margin-top:16px}
+.confusion-panel{margin-top:18px}
+.confusion-list{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.confusion-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--border);flex-wrap:wrap}
+html[data-theme="dark"] .cloze-active .quran mark:not(.revealed){background:#3a3520;border-color:#b99c61}
+html[data-theme="dark"] .locate-choice.choice-correct{background:#1e3f2d;border-color:#5ba478;color:#d6f5e3}
+html[data-theme="dark"] .locate-choice.choice-wrong{background:#422320;border-color:#c06a60;color:#fbdad6}
+html[data-theme="dark"] .locate-feedback.ok{color:#8ad4a7}
+html[data-theme="dark"] .locate-feedback.miss{color:#f09c93}

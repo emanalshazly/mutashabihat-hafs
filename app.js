@@ -5,13 +5,14 @@ const ar=n=>new Intl.NumberFormat("ar-EG",{useGrouping:false}).format(n);
 const data=globalThis.QURAN_DATA, lessons=globalThis.QURAN_LESSONS;
 const engine=data?.verses?.length && lessons ? globalThis.QuranEngine?.createEngine(data,lessons) : null;
 const scopeNames={surah:"السورة",juz:"الجزء",hizb:"الحزب",quarter:"ربع الحزب"};
-const modeNames={completion:"إكمال الآية",parallel:"المتشابهات",distinctive:"الانفراد بين النظائر",unique:"لفظ ورد مرة واحدة",link:"الترابط بين الآيات"};
+const modeNames={completion:"إكمال الآية",parallel:"المتشابهات",distinctive:"الانفراد بين النظائر",unique:"لفظ ورد مرة واحدة",link:"الترابط بين الآيات",locate:"أين وردت؟"};
 let scope={kind:"surah",value:1}, mode="completion", session=null, currentView="", backupStatus="";
 const prefix="mutashabihat.review.v1:";
 let browserStorage=null;
 try{browserStorage=window.localStorage}catch{}
 const review=globalThis.QuranReview?.createStore({storage:browserStorage});
 const practice=globalThis.QuranPractice.createTracker(browserStorage);
+const notes=globalThis.QuranNotes?.createStore({storage:browserStorage});
 const cardIdentity=globalThis.QuranReview?.identity;
 const lazyScripts=globalThis.QURAN_LAZY_SCRIPTS||{parallels:[],gharib:"data/gharib.js"};
 const loadedScripts=new Map();
@@ -123,7 +124,7 @@ function selectMode(value){
   mode=value;
   const focusId="mode-"+(value==="unique"?"distinctive":value);
   refreshSetup(focusId);
-  if((value==="parallel"||value==="distinctive")&&!parallelsReady){
+  if((value==="parallel"||value==="distinctive"||value==="locate")&&!parallelsReady){
     ensureParallels().then(ok=>{if(ok&&currentView==="home")refreshSetup(focusId)});
   }
 }
@@ -132,6 +133,7 @@ function refreshSetup(focusId){
   old.replaceWith(setupPanel());if(focusId)document.getElementById(focusId)?.focus({preventScroll:true});
 }
 function selectedLabel(){const entry=engine.availableScopes(scope.kind).find(s=>s.value===scope.value);return entry?.label??scopeNames[scope.kind]}
+function modeCount(s,m){return m==="locate"?engine.parallelPositions(s).length:engine.count(s,m)}
 function setupPanel(){
   const seg=el("div",{class:"segment"});
   for(const [k,label] of Object.entries({surah:"سورة",juz:"جزء",hizb:"حزب",quarter:"ربع"})){
@@ -139,18 +141,18 @@ function setupPanel(){
   }
   const select=el("select",{id:"scope-value",change:e=>{scope.value=Number(e.target.value);refreshSetup("scope-value")}});
   const ranges=engine.availableScopes(scope.kind);
-  const hasCards=s=>mode==="completion"||engine.count({kind:scope.kind,value:s.value},mode)>0;
+  const hasCards=s=>mode==="completion"||modeCount({kind:scope.kind,value:s.value},mode)>0;
   ranges.forEach(s=>{select.append(el("option",{value:s.value,selected:s.value===scope.value},s.label+(hasCards(s)?"":" · لا توجد مواضع لهذا التدريب")))});
   const modes=el("div",{class:"mode-grid"});
-  for(const [k,label] of Object.entries({completion:"إكمال الآية",parallel:"المتشابهات",distinctive:"الانفرادات",link:"الترابط"})){
+  for(const [k,label] of Object.entries({completion:"إكمال الآية",parallel:"المتشابهات",distinctive:"الانفرادات",link:"الترابط",locate:"أين وردت؟ (اختبار المواضع)"})){
     const active=mode===k||(k==="distinctive"&&mode==="unique");
-    modes.append(el("button",{type:"button",id:"mode-"+k,"aria-pressed":String(active),click:()=>selectMode(k)},icon(k),label));
+    modes.append(el("button",{type:"button",id:"mode-"+k,class:k==="locate"?"mode-wide":null,"aria-pressed":String(active),click:()=>selectMode(k)},icon(k==="locate"?"parallel":k),label));
   }
   let sub=null;
   if(mode==="distinctive"||mode==="unique"){
     sub=field("نوع الانفراد",el("div",{class:"segment"},...["distinctive","unique"].map(k=>action(modeNames[k],()=>{mode=k;refreshSetup("sub-"+k)},"",{id:"sub-"+k,"aria-pressed":String(mode===k)}))),"submode");
   }
-  const total=engine.count(scope,mode);
+  const total=modeCount(scope,mode);
   const area=el("section",{class:"panel",id:"setup","aria-labelledby":"setup-title"},
     el("div",{class:"title-line"},el("h2",{id:"setup-title"},"اختَر وِردك")),
     field("تقسيم الوِرد",seg),
@@ -216,6 +218,30 @@ function shuffled(items){
 }
 async function startScoped(){
   if(!parallelsReady)await ensureParallels();
+  if(mode==="locate"){
+    const pool=shuffled(engine.parallelPositions(scope));
+    if(!pool.length)return;
+    const questions=pool.slice(0,5).map(card=>{
+      const seen=new Set([card.verse.id]);
+      const options=[card.verse];
+      for(const pair of card.comparisons){
+        if(!seen.has(pair.to.id)&&options.length<4){seen.add(pair.to.id);options.push(pair.to)}
+      }
+      for(const other of pool){
+        if(!seen.has(other.verse.id)&&options.length<4){seen.add(other.verse.id);options.push(other.verse)}
+      }
+      if(options.length<3){
+        for(const row of data.verses){
+          const vid=row[0]+":"+row[1];
+          if(!seen.has(vid)&&options.length<3){const v=engine.getVerse(vid);if(v){seen.add(vid);options.push(v)}}
+        }
+      }
+      return {card,choices:shuffled(options),picked:null};
+    });
+    session={locate:true,questions,index:0,correct:0,label:selectedLabel(),scope:{...scope},ended:false};
+    go("session");
+    return;
+  }
   const ids=shuffled(engine.entryIds(scope,mode)).slice(0,5);
   startSession(ids.map(id=>engine.getCard(id,scope)),selectedLabel(),{...scope},false);
 }
@@ -262,7 +288,8 @@ function queueComparison(comparison){
   const id=comparisonId(comparison);
   const card=engine.getCard(id,session.scope)||engine.getCard(id);
   if(!card)return false;
-  review.mark(id);
+  if(typeof review.grade==="function")review.grade(id,1);
+  else review.mark(id);
   (row.marked??=new Set()).add(cardIdentity(id));
   scheduleRetry(card);
   const progress=main.querySelector(".progress");
@@ -356,6 +383,7 @@ function explanation(note,source,url,sources=[]){
 }
 function comparisonBlock(comparison,scopeAtStart,card){
   const {from,to,lesson}=comparison;
+  const pairId=comparisonId(comparison);
   const focus=v=>lesson.a===v.id?lesson.anchorWordA:lesson.anchorWordB;
   const save=action("احفظ الآيتين للمراجعة",()=>{
     if(!isQueuedComparison(comparison))queueComparison(comparison);
@@ -370,11 +398,43 @@ function comparisonBlock(comparison,scopeAtStart,card){
     if(warning&&saved)status.textContent="ستراجع الآيتين في هذه الجلسة. "+warning.textContent;
   }
   refreshSaved();
+  const answers=el("div",{class:"answers"},verseBox(from,from.id===card.anchorId?"موضع التسميع":"موضع المقارنة",scopeAtStart,focus(from),card.uniqueWord),verseBox(to,"الموضع المشابه",scopeAtStart,focus(to)));
+  const marks=answers.querySelectorAll(".quran mark");
+  const section=el("section",{class:"comparison","data-from":from.id,"data-to":to.id});
+  let clozeBtn=null;
+  if(marks.length){
+    let masked=false;
+    marks.forEach(m=>{
+      m.addEventListener("click",()=>{if(section.classList.contains("cloze-active"))m.classList.toggle("revealed")});
+    });
+    clozeBtn=action("أخفِ الكلمة الفارقة",()=>{
+      masked=!masked;
+      section.classList.toggle("cloze-active",masked);
+      marks.forEach(m=>m.classList.remove("revealed"));
+      clozeBtn.textContent=masked?"أظهر الكلمة الفارقة":"أخفِ الكلمة الفارقة";
+      clozeBtn.setAttribute("aria-pressed",String(masked));
+      announce(masked?"أُخفيت الكلمات الفارقة. اضغط على أي موضع مخفي لكشفه.":"ظهرت الكلمات الفارقة.");
+    },"btn",{"aria-pressed":"false"});
+  }
   const difference=explanation(lesson.note,lesson.source,lesson.url,lesson.sources);
   if(difference)difference.prepend(el("h2",{class:"difference-title"},"الفرق بين الآيتين"));
-  return el("section",{class:"comparison","data-from":from.id,"data-to":to.id},
-    el("div",{class:"answers"},verseBox(from,from.id===card.anchorId?"موضع التسميع":"موضع المقارنة",scopeAtStart,focus(from),card.uniqueWord),verseBox(to,"الموضع المشابه",scopeAtStart,focus(to))),
-    difference,el("div",{class:"pair-actions"},save,status));
+  let noteBox=null;
+  if(notes){
+    const existing=notes.get(pairId);
+    const area=el("textarea",{class:"pair-note-input",rows:"2",maxlength:"500",placeholder:"اكتب ضابطك الخاص للتمييز بين الموضعين…"});
+    area.value=existing;
+    const noteStatus=el("span",{class:"hint pair-note-status",role:"status"});
+    const saveNoteBtn=action("حفظ الملاحظة",()=>{
+      const savedText=notes.set(pairId,area.value);
+      noteStatus.textContent=savedText?"حُفظت ملاحظة الضبط.":"أُزيلت الملاحظة.";
+      announce(noteStatus.textContent);
+    },"btn");
+    noteBox=el("details",{class:"pair-note",open:!!existing},
+      el("summary",{},existing?"ملاحظة الضبط الخاصة بك":"أضف ملاحظة ضبط خاصة بك"),
+      el("div",{class:"pair-note-body"},area,el("div",{class:"pair-actions"},saveNoteBtn,noteStatus)));
+  }
+  section.append(answers,difference,noteBox,el("div",{class:"pair-actions"},save,clozeBtn,status));
+  return section;
 }
 function comparisonPicker(row,linkAnswer){
   const card=row.card,pairs=card.comparisons;
@@ -412,7 +472,69 @@ function comparisonPicker(row,linkAnswer){
   },"text-link pair-toggle",{"aria-expanded":"false","aria-controls":"comparison-options"});
   return el("div",{class:"comparison-picker"},toggle,chooser,displayed);
 }
+function locateSession(){
+  const q=session.questions[session.index],c=q.card;
+  const top=el("div",{class:"session-bar"},el("p",{class:"session-meta"},session.label+" · "+ar(session.index+1)+" من "+ar(session.questions.length)),action("إنهاء الجلسة",finish,"text-link"));
+  const article=el("article",{class:"session-card"},
+    el("div",{class:"eyebrow"},"أين وردت؟"),
+    el("h1",{},"في أي موضع وردت هذه الآية؟"),
+    el("div",{class:"prompt-box"},el("p",{class:"quran",dir:"rtl"},c.verse.text)));
+  const choicesEl=el("div",{class:"locate-choices"});
+  for(const option of q.choices){
+    const isCorrect=option.id===c.verse.id;
+    const isPicked=q.picked===option.id;
+    let cls="btn locate-choice";
+    if(q.picked){
+      if(isCorrect)cls+=" choice-correct";
+      else if(isPicked)cls+=" choice-wrong";
+    }
+    choicesEl.append(action(verseRef(option),()=>{
+      if(q.picked)return;
+      q.picked=option.id;
+      practice.record(c.verse.id);
+      if(isCorrect)session.correct++;
+      render();
+      announce(isCorrect?"إجابة صحيحة.":"الموضع الصحيح هو "+verseRef(c.verse)+".");
+    },cls,{disabled:!!q.picked}));
+  }
+  article.append(choicesEl);
+  if(q.picked){
+    const right=q.picked===c.verse.id;
+    article.append(el("p",{class:"locate-feedback "+(right?"ok":"miss"),role:"status"},
+      right?"أحسنت! الموضع الصحيح هو "+verseRef(c.verse)+".":"الموضع الصحيح هو "+verseRef(c.verse)+"."));
+    if(c.comparisons.length){
+      const first=c.comparisons[0];
+      const diff=explanation(first.lesson.note,first.lesson.source,first.lesson.url,first.lesson.sources);
+      if(diff){diff.prepend(el("h2",{class:"difference-title"},"الفرق مع النظير ("+verseRef(first.to)+")"));article.append(diff)}
+    }
+    const nextActions=el("div",{class:"actions locate-next"});
+    if(!right&&c.comparisons.length){
+      const pairId=comparisonId(c.comparisons[0]);
+      const saveBtn=action("احفظ الآيتين للمراجعة",()=>{
+        if(typeof review.grade==="function")review.grade(pairId,1);
+        else review.mark(pairId);
+        saveBtn.disabled=true;
+        saveBtn.textContent="حُفظ الموضع للمراجعة";
+        updateNav();
+        announce("حُفظ الموضع في مراجعتي.");
+      },"btn");
+      nextActions.append(saveBtn);
+    }
+    const isLast=session.index>=session.questions.length-1;
+    nextActions.append(action(isLast?"عرض النتيجة":"السؤال التالي",()=>{
+      if(isLast){finish();return}
+      session.index++;
+      render();focusMain();
+    },"btn primary"));
+    article.append(nextActions);
+  }
+  const doneCount=session.index+(q.picked?1:0);
+  main.append(el("div",{class:"session-wrap"},top,
+    el("div",{class:"progress",role:"progressbar","aria-label":"الأسئلة المكتملة","aria-valuemin":"0","aria-valuemax":session.questions.length,"aria-valuenow":doneCount},el("i",{style:`width:${100*doneCount/session.questions.length}%`})),
+    article,storageNote()));
+}
 function activeSession(){
+  if(session.locate){locateSession();return}
   const row=session.queue[0],c=row.card;
   const top=el("div",{class:"session-bar"},el("p",{class:"session-meta"},session.label),action("إنهاء الجلسة",finish,"text-link"));
   const head=el("div",{class:"eyebrow"},modeNames[c.mode]);
@@ -479,6 +601,13 @@ function finish(){session.ended=true;go("result")}
 function result(){
   const s=session;
   const {today,goal}=practice.snapshot();
+  if(s.locate){
+    main.append(el("div",{class:"session-wrap"},el("section",{class:"session-card complete"},el("span",{class:"eyebrow"},"اختبار أين وردت؟"),el("h1",{},"انتهت الجلسة"),
+      el("p",{},`إجابات صحيحة: ${ar(s.correct)} من ${ar(s.questions.length)}`),
+      el("p",{class:"result-goal"},today>=goal?"أتممت هدفك اليومي. تقبّل الله منك.":"ما راجعته اليوم: "+ar(today)+" من "+ar(goal)+"."),
+      el("div",{class:"actions"},action("اختبار جديد",()=>startScoped(),"btn primary"),action("اختَر وِردًا جديدًا",()=>go("home"),"btn"),el("a",{href:"#saved",class:"btn"},"افتح مراجعتي"))),storageNote()));
+    return;
+  }
   main.append(el("div",{class:"session-wrap"},el("section",{class:"session-card complete"},el("span",{class:"eyebrow"},"ملخّص التسميع"),el("h1",{},"انتهت الجلسة"),
   el("p",{},`مواضع أتممت تسميعها: ${ar(s.settled.size)} من ${ar(s.initial)}`),el("p",{class:"muted"},`مواضع احتجت إلى مراجعتها: ${ar(s.mistakes.size)}`),
   s.attempts?el("p",{class:"result-goal"},today>=goal?"أتممت هدفك اليومي. تقبّل الله منك.":"ما راجعته اليوم: "+ar(today)+" من "+ar(goal)+". يمكنك إكمال وِردك في جلسة أخرى."):null,
@@ -578,6 +707,17 @@ function savedPage(){
     today.append(el("p",{class:"muted"},"إذا حفظت آيتين للمراجعة، فستراجعهما في الجلسة نفسها. وستظهران هنا ابتداءً من الغد حتى تراجعهما."));
   }
   main.append(today);
+  const confused=saved.filter(entry=>(entry.row.lapses||0)>=1).sort((a,b)=>(b.row.lapses||0)-(a.row.lapses||0)).slice(0,5);
+  if(confused.length){
+    const missText=n=>n===1?"مرة واحدة":n===2?"مرتان":n<=10?`${ar(n)} مرات`:`${ar(n)} مرة`;
+    main.append(el("section",{class:"panel confusion-panel","aria-labelledby":"confusion-title"},
+      el("div",{class:"directory-title"},
+        el("div",{},el("h2",{id:"confusion-title",class:"panel-title"},"خريطة الالتباس"),hint("أكثر المواضع التي تكرّر فيها الالتباس أثناء التسميع.")),
+        action("تدريب على الأكثر التباسًا",()=>startSession(confused.map(e=>e.card),"خريطة الالتباس",null,true),"btn primary")),
+      el("ol",{class:"confusion-list"},...confused.map(({card,row})=>el("li",{},
+        el("span",{},savedTitle(card)),
+        el("span",{class:"pill"},"التباس "+missText(row.lapses)))))));
+  }
   if(!saved.length){
     main.append(el("section",{class:"directory-title"},el("div",{},el("h2",{class:"panel-title"},"قائمة المراجعة فارغة"),hint("بعد كشف الإجابة، اختر «احفظ الآيتين للمراجعة» لإضافتهما إلى هذه القائمة.")),el("a",{href:"#home",class:"text-link"},"اختَر وِرد التسميع",arrow())));
   }else{
@@ -619,7 +759,8 @@ function render(){
   const gharibMatch=/^gharib(?:\/(\d{1,3})\/(\d{1,3}))?$/.exec(requested);
   const gharibVerse=gharibMatch&&(engine.getVerse(gharibMatch[1]+":"+gharibMatch[2])||engine.getVerse("1:1"));
   currentView=directorySurah>=1&&directorySurah<=114?"parallels":gharibVerse?"gharib":["saved","sources","session","result","audio"].includes(requested)?requested:"home";
-  if(currentView==="session"&&(!session||session.ended||!session.queue.length))currentView=session?.ended?"result":"home";
+  const hasActiveSession=session&&!session.ended&&(session.locate?session.questions?.length:session.queue?.length);
+  if(currentView==="session"&&!hasActiveSession)currentView=session?.ended?"result":"home";
   if(currentView==="result"&&!session?.ended)currentView="home";
   globalThis.QuranAudio?.stop();
   main.replaceChildren();updateNav();

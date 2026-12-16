@@ -79,18 +79,22 @@ test("exportData and importData preserve FSRS metadata, practice history, and di
   const src = memoryStorage({
     "mutashabihat.review.v1:completion|1:1": JSON.stringify({ id: "completion|1:1", when: 4000, due: "2026-12-22", stage: 2, stability: 7.5, difficulty: 4.2, reps: 2, lapses: 0 }),
     "mutashabihat.practice.v1:history": JSON.stringify({ "2026-11-20": 4, "2026-11-21": 6 }),
+    "mutashabihat.notes.v1:parallel|7:19|2:35": "ضابط البقرة والأعراف",
     "mutashabihat.prefs.v1": JSON.stringify({ theme: "dark", fontSize: "large" })
   });
   const exported = exportData(src);
   assert.equal(exported.reviews["completion|1:1"].stability, 7.5);
   assert.deepEqual(exported.practice.history, { "2026-11-20": 4, "2026-11-21": 6 });
+  assert.equal(exported.notes["parallel|2:35|7:19"], "ضابط البقرة والأعراف");
   assert.deepEqual(exported.prefs, { theme: "dark", fontSize: "large" });
 
   const dst = memoryStorage({
     "mutashabihat.practice.v1:history": JSON.stringify({ "2026-11-20": 9 })
   });
-  importData(dst, exported);
+  const imported = importData(dst, exported);
+  assert.equal(imported.notes, 1);
   assert.equal(JSON.parse(dst.getItem("mutashabihat.review.v1:completion|1:1")).stability, 7.5);
   assert.deepEqual(JSON.parse(dst.getItem("mutashabihat.practice.v1:history")), { "2026-11-20": 9, "2026-11-21": 6 });
+  assert.equal(dst.getItem("mutashabihat.notes.v1:parallel|2:35|7:19"), "ضابط البقرة والأعراف");
   assert.deepEqual(JSON.parse(dst.getItem("mutashabihat.prefs.v1")), { theme: "dark", fontSize: "large" });
 });

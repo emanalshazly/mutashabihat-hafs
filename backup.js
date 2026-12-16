@@ -5,6 +5,7 @@
   const PRACTICE_PREFIX = "mutashabihat.practice.v1:";
   const PRACTICE_GOAL_KEY = PRACTICE_PREFIX + "goal";
   const PRACTICE_HISTORY_KEY = PRACTICE_PREFIX + "history";
+  const NOTES_PREFIX = "mutashabihat.notes.v1:";
   const AUDIO_KEY = "mutashabihat.audio.v1";
   const PREFS_KEY = "mutashabihat.prefs.v1";
   const VALID_GOALS = [1, 3, 5, 10];
@@ -46,6 +47,7 @@
   function exportData(storage, now = () => new Date()) {
     const reviews = {};
     const days = [];
+    const notes = {};
     let history = {};
     let goal = null;
     let audio = null;
@@ -73,6 +75,10 @@
         } else if (key.startsWith(PRACTICE_PREFIX)) {
           const suffix = key.slice(PRACTICE_PREFIX.length);
           if (PRACTICE_ENTRY_RE.test(suffix)) days.push(suffix);
+        } else if (key.startsWith(NOTES_PREFIX)) {
+          const id = identity(key.slice(NOTES_PREFIX.length));
+          const clean = typeof raw === "string" ? raw.trim().slice(0, 500) : "";
+          if (id && clean) notes[id] = clean;
         } else if (key === AUDIO_KEY) {
           try {
             const parsed = JSON.parse(raw);
@@ -101,6 +107,7 @@
       exportedAt: new Date(now()).toISOString(),
       reviews,
       practice: { goal, days, history },
+      notes,
       audio,
       prefs
     };
@@ -164,6 +171,18 @@
       }
     }
 
+    let notesCount = 0;
+    if (payload.notes && typeof payload.notes === "object") {
+      for (const [rawId, text] of Object.entries(payload.notes)) {
+        const id = identity(rawId);
+        const clean = typeof text === "string" ? text.trim().slice(0, 500) : "";
+        if (id && clean) {
+          storage.setItem(NOTES_PREFIX + id, clean);
+          notesCount++;
+        }
+      }
+    }
+
     if (payload.audio && typeof payload.audio === "object" &&
         typeof payload.audio.reader === "string" && typeof payload.audio.repeat === "string") {
       storage.setItem(AUDIO_KEY, JSON.stringify({ reader: payload.audio.reader, repeat: payload.audio.repeat }));
@@ -176,7 +195,7 @@
       if (Object.keys(clean).length) storage.setItem(PREFS_KEY, JSON.stringify(clean));
     }
 
-    return { reviews: reviewCount, practiceDays: practiceDaysCount };
+    return { reviews: reviewCount, practiceDays: practiceDaysCount, notes: notesCount };
   }
 
   const api = { exportData, importData };
