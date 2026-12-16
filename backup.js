@@ -4,8 +4,12 @@
   const REVIEW_PREFIX = "mutashabihat.review.v1:";
   const PRACTICE_PREFIX = "mutashabihat.practice.v1:";
   const PRACTICE_GOAL_KEY = PRACTICE_PREFIX + "goal";
+  const PRACTICE_HISTORY_KEY = PRACTICE_PREFIX + "history";
   const AUDIO_KEY = "mutashabihat.audio.v1";
+  const PREFS_KEY = "mutashabihat.prefs.v1";
   const VALID_GOALS = [1, 3, 5, 10];
+  const VALID_THEMES = ["light", "dark"];
+  const VALID_FONTS = ["normal", "large", "xlarge"];
   const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
   const PRACTICE_ENTRY_RE = /^\d{4}-\d{2}-\d{2}\/\d{1,3}:\d{1,3}$/;
 
@@ -22,14 +26,30 @@
     if (typeof raw.when !== "number" || !Number.isFinite(raw.when)) return null;
     if (typeof raw.due !== "string" || !DAY_RE.test(raw.due)) return null;
     const stage = Number.isInteger(raw.stage) && raw.stage >= 0 ? raw.stage : 0;
-    return { key, row: { id, when: raw.when, due: raw.due, stage } };
+    const row = { id, when: raw.when, due: raw.due, stage };
+    if (typeof raw.stability === "number" && Number.isFinite(raw.stability) && raw.stability > 0) row.stability = raw.stability;
+    if (typeof raw.difficulty === "number" && Number.isFinite(raw.difficulty)) row.difficulty = raw.difficulty;
+    if (Number.isInteger(raw.reps) && raw.reps >= 0) row.reps = raw.reps;
+    if (Number.isInteger(raw.lapses) && raw.lapses >= 0) row.lapses = raw.lapses;
+    return { key, row };
+  }
+
+  function parseHistory(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object") return out;
+    for (const [day, count] of Object.entries(raw)) {
+      if (DAY_RE.test(day) && Number.isInteger(count) && count > 0) out[day] = count;
+    }
+    return out;
   }
 
   function exportData(storage, now = () => new Date()) {
     const reviews = {};
     const days = [];
+    let history = {};
     let goal = null;
     let audio = null;
+    let prefs = null;
 
     if (storage) {
       for (let i = 0; i < storage.length; i++) {
@@ -48,6 +68,8 @@
         } else if (key === PRACTICE_GOAL_KEY) {
           const n = Number(raw);
           if (VALID_GOALS.includes(n)) goal = n;
+        } else if (key === PRACTICE_HISTORY_KEY) {
+          try { history = parseHistory(JSON.parse(raw)); } catch {}
         } else if (key.startsWith(PRACTICE_PREFIX)) {
           const suffix = key.slice(PRACTICE_PREFIX.length);
           if (PRACTICE_ENTRY_RE.test(suffix)) days.push(suffix);
@@ -56,6 +78,16 @@
             const parsed = JSON.parse(raw);
             if (parsed && typeof parsed.reader === "string" && typeof parsed.repeat === "string") {
               audio = { reader: parsed.reader, repeat: parsed.repeat };
+            }
+          } catch {}
+        } else if (key === PREFS_KEY) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              const clean = {};
+              if (VALID_THEMES.includes(parsed.theme)) clean.theme = parsed.theme;
+              if (VALID_FONTS.includes(parsed.fontSize)) clean.fontSize = parsed.fontSize;
+              if (Object.keys(clean).length) prefs = clean;
             }
           } catch {}
         }
@@ -68,8 +100,9 @@
       version: 1,
       exportedAt: new Date(now()).toISOString(),
       reviews,
-      practice: { goal, days },
-      audio
+      practice: { goal, days, history },
+      audio,
+      prefs
     };
   }
 
@@ -119,11 +152,28 @@
           }
         }
       }
+      if (payload.practice.history && typeof payload.practice.history === "object") {
+        let merged = {};
+        try { merged = parseHistory(JSON.parse(storage.getItem(PRACTICE_HISTORY_KEY) || "{}")); } catch {}
+        const incoming = parseHistory(payload.practice.history);
+        let changed = false;
+        for (const [day, count] of Object.entries(incoming)) {
+          if (count > (merged[day] || 0)) { merged[day] = count; changed = true; }
+        }
+        if (changed) storage.setItem(PRACTICE_HISTORY_KEY, JSON.stringify(merged));
+      }
     }
 
     if (payload.audio && typeof payload.audio === "object" &&
         typeof payload.audio.reader === "string" && typeof payload.audio.repeat === "string") {
       storage.setItem(AUDIO_KEY, JSON.stringify({ reader: payload.audio.reader, repeat: payload.audio.repeat }));
+    }
+
+    if (payload.prefs && typeof payload.prefs === "object") {
+      const clean = {};
+      if (VALID_THEMES.includes(payload.prefs.theme)) clean.theme = payload.prefs.theme;
+      if (VALID_FONTS.includes(payload.prefs.fontSize)) clean.fontSize = payload.prefs.fontSize;
+      if (Object.keys(clean).length) storage.setItem(PREFS_KEY, JSON.stringify(clean));
     }
 
     return { reviews: reviewCount, practiceDays: practiceDaysCount };

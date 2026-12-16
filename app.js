@@ -181,7 +181,7 @@ function home(){
   ornament(main.querySelector("canvas"));
 }
 function practicePanel(){
-  const {today,goal,days,warning}=practice.snapshot();
+  const {today,goal,days,streak,bestStreak,totalAyahs,warning}=practice.snapshot();
   const description=today===0?"ابدأ بتلاوة آية من حفظك، ثم قيّم تسميعك. تُحسب كل آية مرة واحدة في اليوم.":
     today>=goal?"أتممت وِردك اليوم. عُد غدًا لوِرد جديد.":
     "واصل على مهل. عدد الآيات المتبقية لإتمام وِردك اليوم: "+ar(goal-today)+".";
@@ -199,12 +199,16 @@ function practicePanel(){
     week.append(el("li",{class:count?"practiced":null,title:fullDate.format(date),"aria-label":fullDate.format(date)+"، عدد الآيات "+ar(count)},
       el("span",{},shortDate.format(date)),el("b",{},ar(count))));
   }
+  const stats=el("div",{class:"practice-stats","aria-label":"إحصائيات الوِرد"},
+    el("div",{class:"practice-stat"},el("strong",{},ar(streak||0)),el("span",{},"سلسلة الأيام")),
+    el("div",{class:"practice-stat"},el("strong",{},ar(bestStreak||0)),el("span",{},"أطول سلسلة")),
+    el("div",{class:"practice-stat"},el("strong",{},ar(totalAyahs||0)),el("span",{},"إجمالي الآيات")));
   return el("section",{id:"practice-panel",class:"practice-panel","aria-labelledby":"practice-title"},
     el("h2",{id:"practice-title"},"وِرد اليوم"),
     el("div",{class:"goal-row"},el("label",{for:"daily-goal"},"هدفي اليومي بالآيات"),selector),
     el("p",{class:"goal-total"},"عدد الآيات التي راجعتها اليوم: ",el("strong",{},ar(today))," من ",ar(goal)),
     el("progress",{max:goal,value:Math.min(goal,today),"aria-label":"التقدّم نحو الهدف اليومي"}),
-    el("p",{class:"practice-hint"},description),el("h3",{class:"week-title"},"عدد الآيات في آخر ٧ أيام"),week,
+    el("p",{class:"practice-hint"},description),stats,el("h3",{class:"week-title"},"عدد الآيات في آخر ٧ أيام"),week,
     warning?hint("تعذّر حفظ نشاطك على هذا الجهاز. يمكنك متابعة تقدّمك ما دامت الصفحة مفتوحة."):null);
 }
 function shuffled(items){
@@ -429,21 +433,34 @@ function activeSession(){
     }
     if(c.uniqueWord)article.append(el("div",{class:"explanation"},"اللفظ الذي ورد بهذه الصيغة مرة واحدة ",el("span",{class:"quran"},c.uniqueWord)));
     if(c.comparisons.length)article.append(comparisonPicker(row,linkAnswer));
-    const complete=action("أتممت التسميع",()=>rate(true),"btn primary");
-    article.append(el("div",{class:"self-rate"},el("strong",{},"كيف كان تسميعك؟"),el("div",{class:"actions"},complete,action("أحتاج إلى مراجعة",()=>rate(false,c.mode==="parallel"?row.currentComparison:undefined)))));
+    const complete=action("أتممت التسميع",()=>rate(true,undefined,3),"btn primary");
+    const retryBtn=action("أحتاج إلى مراجعة",()=>rate(false,c.mode==="parallel"?row.currentComparison:undefined,1));
+    const canGradeFsrs=session.saved&&!row.retry&&typeof review.grade==="function";
+    const intervals=canGradeFsrs?review.preview?.(c.id):null;
+    const daysText=n=>n===1?"غدًا":n===2?"بعد يومين":n<=10?`بعد ${ar(n)} أيام`:`بعد ${ar(n)} يومًا`;
+    const rateButtons=canGradeFsrs
+      ?[complete,action("سهل",()=>rate(true,undefined,4)),action("صعب",()=>rate(true,undefined,2)),retryBtn]
+      :[complete,retryBtn];
+    const rateHint=intervals?el("p",{class:"rate-intervals"},`الموعد القادم — صعب: ${daysText(intervals[2])} · أتممت التسميع: ${daysText(intervals[3])} · سهل: ${daysText(intervals[4])}`):null;
+    article.append(el("div",{class:"self-rate"},el("strong",{},"كيف كان تسميعك؟"),el("div",{class:"actions"},...rateButtons),rateHint));
   }
   const wrap=el("div",{class:"session-wrap"},top,el("div",{class:"progress",role:"progressbar","aria-label":"المواضع المكتملة","aria-valuemin":"0","aria-valuemax":session.initial,"aria-valuenow":session.settled.size},el("i",{style:`width:${100*session.settled.size/session.initial}%`})),article,storageNote());
   main.append(wrap);
 }
-function rate(right,comparison){
+function rate(right,comparison,rating=3){
   if(!session.revealed||!session.queue.length)return;
   const row=session.queue[0],card=row.card;
   practice.record((card.linkedVerse||card.verse).id);
   if(!right){
     if(comparison)queueComparison(comparison);
-    else{review.mark(card.id);scheduleRetry(card)}
+    else{
+      if(typeof review.grade==="function")review.grade(card.id,1);
+      else review.mark(card.id);
+      scheduleRetry(card);
+    }
   }else if(session.saved&&!row.retry&&!row.marked?.has(cardIdentity(card.id))){
-    review.pass(card.id);
+    if(typeof review.grade==="function")review.grade(card.id,rating);
+    else review.pass(card.id);
   }
   session.queue.shift();session.attempts++;
   if(!session.queue.some(next=>next.card.id===card.id)){
@@ -629,6 +646,55 @@ function watchMidnight(){
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshReviewDate()});
 watchMidnight();
 let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{const canvas=main.querySelector("canvas");if(canvas)ornament(canvas)},100)});
+const prefsKey="mutashabihat.prefs.v1";
+const fontSteps=["normal","large","xlarge"];
+const fontLabels={normal:"عادي",large:"كبير",xlarge:"أكبر"};
+function loadPrefs(){
+  try{
+    const saved=JSON.parse(browserStorage?.getItem(prefsKey)||"{}");
+    return {
+      theme:saved?.theme==="dark"?"dark":"light",
+      fontSize:fontSteps.includes(saved?.fontSize)?saved.fontSize:"normal"
+    };
+  }catch{return {theme:"light",fontSize:"normal"}}
+}
+function applyPrefs(prefs){
+  document.documentElement.dataset.theme=prefs.theme;
+  document.documentElement.dataset.font=prefs.fontSize;
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.content=prefs.theme==="dark"?"#111916":"#183e35";
+  const themeBtn=document.getElementById("theme-toggle");
+  if(themeBtn){
+    const dark=prefs.theme==="dark";
+    themeBtn.textContent=dark?"☀":"☾";
+    themeBtn.setAttribute("aria-pressed",String(dark));
+    themeBtn.setAttribute("aria-label",dark?"تفعيل الوضع النهاري":"تفعيل الوضع الليلي");
+    themeBtn.title=dark?"الوضع النهاري":"الوضع الليلي";
+  }
+  const fontBtn=document.getElementById("font-toggle");
+  if(fontBtn){
+    fontBtn.textContent=prefs.fontSize==="normal"?"أ+":prefs.fontSize==="large"?"أ++":"أ";
+    fontBtn.setAttribute("aria-label","حجم خط الآيات: "+fontLabels[prefs.fontSize]);
+    fontBtn.title="حجم خط الآيات: "+fontLabels[prefs.fontSize];
+  }
+}
+function savePrefs(prefs){
+  applyPrefs(prefs);
+  try{browserStorage?.setItem(prefsKey,JSON.stringify(prefs))}catch{}
+}
+applyPrefs(loadPrefs());
+document.getElementById("theme-toggle")?.addEventListener("click",()=>{
+  const prefs=loadPrefs();
+  prefs.theme=prefs.theme==="dark"?"light":"dark";
+  savePrefs(prefs);
+  announce(prefs.theme==="dark"?"فُعّل الوضع الليلي.":"فُعّل الوضع النهاري.");
+});
+document.getElementById("font-toggle")?.addEventListener("click",()=>{
+  const prefs=loadPrefs();
+  prefs.fontSize=fontSteps[(fontSteps.indexOf(prefs.fontSize)+1)%fontSteps.length];
+  savePrefs(prefs);
+  announce("حجم خط الآيات: "+fontLabels[prefs.fontSize]+".");
+});
 render();
 if(!parallelsReady){
   setTimeout(()=>{

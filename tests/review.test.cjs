@@ -151,3 +151,42 @@ test("calendar-day scheduling crosses leap days and daylight-saving boundaries",
     assert.equal(c.store.mark(generic).due, expected);
   }
 });
+
+test("FSRS 4-grade scheduling differentiates Hard, Good, Easy, and Again beyond 30 days", () => {
+  const c = calendar();
+  c.store.mark(forward);
+  c.at(2026, 12, 9);
+  const preview = c.store.preview(forward);
+  assert.equal(preview[1], 1);
+  assert.equal(preview[2], 2);
+  assert.equal(preview[3], 3);
+  assert.equal(preview[4], 6);
+
+  // First Good advances 3 days
+  const r1 = c.store.grade(forward, 3);
+  assert.equal(r1.due, "2026-12-12");
+  assert.equal(r1.reps, 1);
+  assert.equal(r1.lapses, 0);
+
+  // Repeated Easy ratings grow stability well beyond 30 days
+  c.at(2026, 12, 12);
+  const r2 = c.store.grade(forward, 4);
+  assert.ok(r2.stability > 6);
+  assert.ok(r2.difficulty < r1.difficulty);
+
+  const [y, m, d] = r2.due.split("-").map(Number);
+  c.at(y, m, d);
+  const r3 = c.store.grade(forward, 4);
+  assert.ok(r3.stability > 25);
+
+  const [y3, m3, d3] = r3.due.split("-").map(Number);
+  c.at(y3, m3, d3);
+  const r4 = c.store.grade(forward, 4);
+  assert.ok(r4.stability > 30 && r4.stability <= 365);
+
+  // Again resets due to tomorrow, increments lapses, and raises difficulty
+  const lapsed = c.store.grade(forward, 1);
+  assert.equal(lapsed.stage, 0);
+  assert.equal(lapsed.lapses, 1);
+  assert.ok(lapsed.difficulty > r4.difficulty);
+});

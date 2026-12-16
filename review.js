@@ -27,6 +27,15 @@
     return localDay(new Date(year, month - 1, day, 12)) === value;
   }
 
+  const legacyStability = [1, 3, 7, 14, 30];
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+  function dayDiff(fromDay, toDay) {
+    const [y1, m1, d1] = fromDay.split("-").map(Number);
+    const [y2, m2, d2] = toDay.split("-").map(Number);
+    return Math.max(0, Math.round((new Date(y2, m2 - 1, d2, 12) - new Date(y1, m1 - 1, d1, 12)) / 86400000));
+  }
+
   function decode(raw, storedId, today) {
     let row;
     try { row = JSON.parse(raw); } catch { return null; }
@@ -38,7 +47,73 @@
     const savedDay = localDay(savedAt);
     const due = validDay(row.due) ? row.due : (savedDay < today ? savedDay : today);
     const stage = Number.isInteger(row.stage) && row.stage >= 0 ? Math.min(row.stage, intervals.length) : 0;
-    return { id: row.id, when: row.when, due, stage };
+    const decoded = { id: row.id, when: row.when, due, stage };
+    if (typeof row.stability === "number" && Number.isFinite(row.stability) && row.stability > 0) {
+      decoded.stability = Number(row.stability.toFixed(2));
+    }
+    if (typeof row.difficulty === "number" && Number.isFinite(row.difficulty)) {
+      decoded.difficulty = Number(clamp(row.difficulty, 1, 10).toFixed(2));
+    }
+    if (Number.isInteger(row.reps) && row.reps >= 0) decoded.reps = row.reps;
+    if (Number.isInteger(row.lapses) && row.lapses >= 0) decoded.lapses = row.lapses;
+    return decoded;
+  }
+
+  function scheduleFsrs(previous, rating, date) {
+    const today = localDay(date);
+    const prevStage = previous?.stage || 0;
+    const prevS = previous?.stability ?? legacyStability[Math.min(prevStage, legacyStability.length - 1)];
+    const prevD = previous?.difficulty ?? 5;
+    const prevReps = previous?.reps ?? prevStage;
+    const prevLapses = previous?.lapses ?? 0;
+    const elapsed = previous ? dayDiff(localDay(new Date(previous.when)), today) : 0;
+    const r = Math.exp(Math.log(0.9) * elapsed / Math.max(0.5, prevS));
+
+    let stability, difficulty, days, stage, reps = prevReps, lapses = prevLapses;
+    if (rating === 1) {
+      difficulty = clamp(prevD + 1.5, 1, 10);
+      stability = Math.max(0.5, prevS * 0.35);
+      days = 1;
+      stage = 0;
+      lapses = prevLapses + 1;
+    } else if (prevReps === 0) {
+      const initial = { 2: [2, 0.6], 3: [3, -0.15], 4: [6, -0.8] }[rating];
+      stability = initial[0];
+      difficulty = clamp(prevD + initial[1], 1, 10);
+      days = stability;
+      stage = Math.min(prevStage + 1, intervals.length);
+      reps = 1;
+    } else if (rating === 2) {
+      difficulty = clamp(prevD + 0.6, 1, 10);
+      stability = clamp(Math.max(1, prevS * 1.2), 1, 365);
+      days = Math.max(1, Math.round(stability));
+      stage = Math.min(prevStage + 1, intervals.length);
+      reps = prevReps + 1;
+    } else if (rating === 4) {
+      difficulty = clamp(prevD - 0.8, 1, 10);
+      const gain = 1 + (11 - prevD) * 0.16 * (2 - r);
+      stability = clamp(Math.max(prevS + 2, prevS * gain * 1.35), 2, 365);
+      days = Math.max(2, Math.round(stability));
+      stage = Math.min(prevStage + 1, intervals.length);
+      reps = prevReps + 1;
+    } else {
+      difficulty = clamp(prevD - 0.15, 1, 10);
+      const gain = 1 + (11 - prevD) * 0.16 * (2 - r);
+      stability = clamp(Math.max(prevS + 1, prevS * gain), 1, 365);
+      days = Math.max(1, Math.round(stability));
+      stage = Math.min(prevStage + 1, intervals.length);
+      reps = prevReps + 1;
+    }
+
+    return {
+      days,
+      due: localDay(date, days),
+      stage,
+      stability: Number(stability.toFixed(2)),
+      difficulty: Number(difficulty.toFixed(2)),
+      reps,
+      lapses
+    };
   }
 
   function createStore({ storage = null, now = () => new Date() } = {}) {
@@ -117,6 +192,41 @@
       return row;
     }
 
+    function grade(id, rating) {
+      const key = identity(id);
+      if (!key || ![1, 2, 3, 4].includes(rating)) return null;
+      const date = new Date(now());
+      const today = localDay(date);
+      const previous = read(today).get(key);
+      if (rating !== 1 && (!previous || previous.due > today)) return previous || null;
+      const next = scheduleFsrs(previous, rating, date);
+      const row = {
+        id: previous?.id || id,
+        when: date.getTime(),
+        due: next.due,
+        stage: next.stage,
+        stability: next.stability,
+        difficulty: next.difficulty,
+        reps: next.reps,
+        lapses: next.lapses
+      };
+      write(key, row);
+      return row;
+    }
+
+    function preview(id) {
+      const key = identity(id);
+      if (!key) return null;
+      const date = new Date(now());
+      const previous = read(localDay(date)).get(key);
+      return {
+        1: scheduleFsrs(previous, 1, date).days,
+        2: scheduleFsrs(previous, 2, date).days,
+        3: scheduleFsrs(previous, 3, date).days,
+        4: scheduleFsrs(previous, 4, date).days
+      };
+    }
+
     function due() {
       const today = localDay(new Date(now()));
       return [...read(today).values()].filter(row => row.due <= today)
@@ -128,7 +238,7 @@
       if (key) write(key, null);
     }
 
-    return { list, due, mark, pass, remove, warning: () => warned };
+    return { list, due, mark, pass, grade, preview, remove, warning: () => warned };
   }
 
   const api = { createStore, identity, localDay };

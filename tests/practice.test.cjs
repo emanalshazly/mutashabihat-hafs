@@ -54,3 +54,29 @@ test("storage failures retain this visit's goal and avoid double counts", () => 
   assert.equal(privateVisit.snapshot().today, 1);
   assert.equal(privateVisit.snapshot().warning, true);
 });
+
+test("long-term history archives pruned days and computes current and best streaks", () => {
+  const storage = makeStorage();
+  let date = new Date(2026, 11, 1, 12, 0);
+  const tracker = createTracker(storage, () => date);
+  for (const [day, ayahs] of [
+    [1, ["1:1", "1:2"]],
+    [2, ["1:3"]],
+    [3, ["1:4", "1:5", "1:6"]],
+    [12, ["2:1"]],
+    [13, ["2:2"]]
+  ]) {
+    date = new Date(2026, 11, day, 12, 0);
+    for (const a of ayahs) tracker.record(a);
+    tracker.snapshot();
+  }
+  const snap = tracker.snapshot();
+  assert.equal(snap.streak, 2);
+  assert.equal(snap.bestStreak, 3);
+  assert.equal(snap.totalAyahs, 8);
+  assert.equal(snap.activeDays, 5);
+  // Old per-verse keys were pruned, but daily totals remain in history
+  assert.equal(storage.getItem(prefix + "2026-12-01/1:1"), null);
+  assert.equal(snap.history["2026-12-01"], 2);
+  assert.equal(snap.history["2026-12-03"], 3);
+});

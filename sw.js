@@ -1,7 +1,7 @@
 /* Service Worker for وِرد التسميع | متشابهات القرآن */
 "use strict";
 
-const CACHE_NAME = "mutashabihat-hafs-v1";
+const CACHE_NAME = "mutashabihat-hafs-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",

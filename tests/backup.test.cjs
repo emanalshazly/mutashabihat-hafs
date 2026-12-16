@@ -74,3 +74,23 @@ test("importData rejects invalid backup payloads", () => {
   assert.throws(() => importData(target, { app: "other", version: 1 }), /غير صالح/);
   assert.throws(() => importData(target, { app: "mutashabihat-hafs", version: 99 }), /غير صالح/);
 });
+
+test("exportData and importData preserve FSRS metadata, practice history, and display prefs", () => {
+  const src = memoryStorage({
+    "mutashabihat.review.v1:completion|1:1": JSON.stringify({ id: "completion|1:1", when: 4000, due: "2026-12-22", stage: 2, stability: 7.5, difficulty: 4.2, reps: 2, lapses: 0 }),
+    "mutashabihat.practice.v1:history": JSON.stringify({ "2026-11-20": 4, "2026-11-21": 6 }),
+    "mutashabihat.prefs.v1": JSON.stringify({ theme: "dark", fontSize: "large" })
+  });
+  const exported = exportData(src);
+  assert.equal(exported.reviews["completion|1:1"].stability, 7.5);
+  assert.deepEqual(exported.practice.history, { "2026-11-20": 4, "2026-11-21": 6 });
+  assert.deepEqual(exported.prefs, { theme: "dark", fontSize: "large" });
+
+  const dst = memoryStorage({
+    "mutashabihat.practice.v1:history": JSON.stringify({ "2026-11-20": 9 })
+  });
+  importData(dst, exported);
+  assert.equal(JSON.parse(dst.getItem("mutashabihat.review.v1:completion|1:1")).stability, 7.5);
+  assert.deepEqual(JSON.parse(dst.getItem("mutashabihat.practice.v1:history")), { "2026-11-20": 9, "2026-11-21": 6 });
+  assert.deepEqual(JSON.parse(dst.getItem("mutashabihat.prefs.v1")), { theme: "dark", fontSize: "large" });
+});
