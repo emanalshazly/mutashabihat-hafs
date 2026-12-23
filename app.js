@@ -845,10 +845,15 @@ function mushafPage(pageNum){
     ...engine.availableScopes("surah").map(({value,label})=>el("option",{value,selected:first&&value===first.s},ar(value)+" · "+label)));
   let hiddenMode=false;
   const sheet=el("div",{class:"mushaf-sheet",dir:"rtl"});
+  // A hidden verse must not be read out by a screen reader before it is revealed.
+  const labelAyah=node=>{
+    if(sheet.classList.contains("hide-verses")&&!node.classList.contains("revealed"))node.setAttribute("aria-label","الآية "+ar(node.dataset.ayah)+" مخفية، اكشفها");
+    else node.removeAttribute("aria-label");
+  };
   const hideBtn=action("إخفاء الآيات للتسميع",()=>{
     hiddenMode=!hiddenMode;
     sheet.classList.toggle("hide-verses",hiddenMode);
-    sheet.querySelectorAll(".mushaf-ayah.revealed").forEach(n=>n.classList.remove("revealed"));
+    sheet.querySelectorAll(".mushaf-ayah").forEach(n=>{n.classList.remove("revealed");labelAyah(n)});
     hideBtn.textContent=hiddenMode?"إظهار جميع الآيات":"إخفاء الآيات للتسميع";
     hideBtn.setAttribute("aria-pressed",String(hiddenMode));
     announce(hiddenMode?"أُخفيت الآيات. اضغط على أي آية لكشفها.":"ظهرت جميع الآيات.");
@@ -873,11 +878,17 @@ function mushafPage(pageNum){
       sheet.append(currentBlock);
     }
     const hasPar=engine.hasParallels(v.id);
-    const ayahSpan=el("span",{class:"mushaf-ayah"+(hasPar?" has-parallel":""),title:hasPar?"لهذه الآية مواضع متشابهة — اضغط للتسميع أو الكشف":null},
+    const ayahSpan=el("span",{class:"mushaf-ayah"+(hasPar?" has-parallel":""),role:"button",tabindex:"0","data-ayah":v.a,title:hasPar?"لهذه الآية مواضع متشابهة — اضغط للتسميع أو الكشف":null},
       v.text+" ",el("span",{class:"ayah-num"},"﴿"+ar(v.a)+"﴾")," ");
-    ayahSpan.addEventListener("click",()=>{
-      if(sheet.classList.contains("hide-verses")){ayahSpan.classList.toggle("revealed");return}
+    const activate=()=>{
+      if(sheet.classList.contains("hide-verses")){ayahSpan.classList.toggle("revealed");labelAyah(ayahSpan);return}
       startVerseRecall(v);
+    };
+    ayahSpan.addEventListener("click",activate);
+    ayahSpan.addEventListener("keydown",e=>{
+      if(e.key!=="Enter"&&e.key!==" ")return;
+      e.preventDefault();
+      if(!e.repeat)activate();
     });
     currentBlock.append(ayahSpan);
   }

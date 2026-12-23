@@ -1,6 +1,8 @@
 name: Test and publish to GitHub Pages
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -9,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages
+  # Pull request checks must not replace a queued deployment.
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.ref) || 'github-pages' }}
   cancel-in-progress: false
 
 jobs:
@@ -35,14 +38,19 @@ jobs:
           done
           PLAYWRIGHT_PACKAGE=/tmp/pw/node_modules/playwright QURAN_TEST_URL=http://127.0.0.1:4187/ node tests/browser.cjs
           PLAYWRIGHT_PACKAGE=/tmp/pw/node_modules/playwright QURAN_TEST_URL=http://127.0.0.1:4187/ node tests/study-browser.cjs
+          PLAYWRIGHT_PACKAGE=/tmp/pw/node_modules/playwright QURAN_TEST_URL=http://127.0.0.1:4187/ node tests/audio.cjs
       - name: Build static site
         shell: pwsh
         run: ./scripts/build-public.ps1 -OutputDirectory ./_site
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - name: Run offline and keyboard tests
+        run: PLAYWRIGHT_PACKAGE=/tmp/pw/node_modules/playwright node tests/offline.cjs _site
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:

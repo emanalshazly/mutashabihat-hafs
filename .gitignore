@@ -3,5 +3,6 @@
 .env.*
 .netlify/
 node_modules/
+package-lock.json
 _site/
 tests/views/

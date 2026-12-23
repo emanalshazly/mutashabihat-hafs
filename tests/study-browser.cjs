@@ -1,12 +1,23 @@
 "use strict";
 const assert = require("node:assert/strict");
+const path = require("node:path");
+const {spawn} = require("node:child_process");
 const {chromium} = require(process.env.PLAYWRIGHT_PACKAGE || "playwright");
 const {chooseComparison} = require("./pair-flow.cjs");
 
 async function checkStudy() {
   const url = process.env.QURAN_TEST_URL || "http://127.0.0.1:4267/";
-  const browser = await chromium.launch({headless:true});
+  let server, browser;
   try {
+    if (!process.env.QURAN_TEST_URL) {
+      server = spawn(process.execPath, ["tools/serve.cjs", "4267", "127.0.0.1"], {cwd:path.resolve(__dirname,".."), windowsHide:true, stdio:["ignore","pipe","inherit"]});
+      await new Promise((resolve, reject) => {
+        server.stdout.once("data", resolve);
+        server.once("error", reject);
+        server.once("exit", code => reject(Error("Local server exit " + code)));
+      });
+    }
+    browser = await chromium.launch({headless:true});
     const page = await browser.newPage({viewport:{width:390,height:820}, timezoneId:"Europe/Istanbul"});
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -97,7 +108,7 @@ async function checkStudy() {
     assert.deepEqual(errors,[]);
     console.log("PASS Gharib full/empty, attributed source, selectors and mobile layout, hidden recall aids, daily goal, seven-day view, persistence, and sourced new pairs within and across surahs in both directions. "+url);
   } finally {
-    await browser.close();
+    await browser?.close(); server?.kill();
   }
 }
 checkStudy().catch(error => { console.error(error); process.exitCode=1; });
