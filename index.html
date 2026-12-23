@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#183e35">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="وِرد التسميع">
@@ -42,11 +42,14 @@
       <nav aria-label="التنقل الرئيسي">
         <a href="#home" data-nav="home">التسميع</a>
         <a href="#mushaf" data-nav="mushaf">المصحف</a>
-        <a href="#parallels/1" data-nav="parallels">دليل المتشابهات</a>
+        <a href="#parallels/1" data-nav="parallels"><span class="nav-long">دليل </span>المتشابهات</a>
         <a href="#saved" data-nav="saved">مراجعتي <span id="nav-count" hidden></span></a>
-        <a href="#audio" data-nav="audio">مكتبة التلاوات</a>
-        <a href="#gharib" data-nav="gharib">غريب القرآن</a>
-        <a href="#sources" data-nav="sources">المصادر</a>
+        <button type="button" id="nav-more" aria-expanded="false" aria-controls="nav-extra">المزيد</button>
+        <div id="nav-extra">
+          <a href="#audio" data-nav="audio">مكتبة التلاوات</a>
+          <a href="#gharib" data-nav="gharib">غريب القرآن</a>
+          <a href="#sources" data-nav="sources">المصادر</a>
+        </div>
       </nav>
     </div>
   </header>

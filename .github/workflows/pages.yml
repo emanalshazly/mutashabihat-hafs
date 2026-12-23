@@ -39,6 +39,7 @@ jobs:
           PLAYWRIGHT_PACKAGE=/tmp/pw/node_modules/playwright QURAN_TEST_URL=http://127.0.0.1:4187/ node tests/browser.cjs
           PLAYWRIGHT_PACKAGE=/tmp/pw/node_modules/playwright QURAN_TEST_URL=http://127.0.0.1:4187/ node tests/study-browser.cjs
           PLAYWRIGHT_PACKAGE=/tmp/pw/node_modules/playwright QURAN_TEST_URL=http://127.0.0.1:4187/ node tests/audio.cjs
+          PLAYWRIGHT_PACKAGE=/tmp/pw/node_modules/playwright QURAN_TEST_URL=http://127.0.0.1:4187/ node tests/mobile.cjs
       - name: Build static site
         shell: pwsh
         run: ./scripts/build-public.ps1 -OutputDirectory ./_site

@@ -93,8 +93,9 @@ function storageNote(){return review.warning()?el("p",{class:"storage-note",role
 function updateNav(){
   const count=review.list().length;
   const badge=document.getElementById("nav-count");badge.hidden=!count;badge.textContent=ar(count);
+  const target=(currentView==="session"||currentView==="result")?(session?.saved?"saved":session?.directory?"parallels":"home"):currentView;
+  document.getElementById("nav-more").classList.toggle("is-current",["audio","gharib","sources"].includes(target));
   document.querySelectorAll("[data-nav]").forEach(a=>{
-    const target=(currentView==="session"||currentView==="result")?(session?.saved?"saved":session?.directory?"parallels":"home"):currentView;
     if(a.dataset.nav===target)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
   });
 }
@@ -406,13 +407,27 @@ function comparisonBlock(comparison,scopeAtStart,card){
   let clozeBtn=null;
   if(marks.length){
     let masked=false;
+    // A mark is a control only while words are hidden.
+    const syncMark=m=>{
+      // Removing tabindex from the focused mark would drop its focus, so only change what differs.
+      if(!masked){for(const name of ["role","tabindex","aria-label"])m.removeAttribute(name);return}
+      m.setAttribute("role","button");m.setAttribute("tabindex","0");
+      if(m.classList.contains("revealed"))m.removeAttribute("aria-label");
+      else m.setAttribute("aria-label","كلمة فارقة مخفية، اكشفها");
+    };
+    const flip=m=>{if(masked){m.classList.toggle("revealed");syncMark(m)}};
     marks.forEach(m=>{
-      m.addEventListener("click",()=>{if(section.classList.contains("cloze-active"))m.classList.toggle("revealed")});
+      m.addEventListener("click",()=>flip(m));
+      m.addEventListener("keydown",e=>{
+        if(!masked||(e.key!=="Enter"&&e.key!==" "))return;
+        e.preventDefault();
+        if(!e.repeat)flip(m);
+      });
     });
     clozeBtn=action("أخفِ الكلمة الفارقة",()=>{
       masked=!masked;
       section.classList.toggle("cloze-active",masked);
-      marks.forEach(m=>m.classList.remove("revealed"));
+      marks.forEach(m=>{m.classList.remove("revealed");syncMark(m)});
       clozeBtn.textContent=masked?"أظهر الكلمة الفارقة":"أخفِ الكلمة الفارقة";
       clozeBtn.setAttribute("aria-pressed",String(masked));
       announce(masked?"أُخفيت الكلمات الفارقة. اضغط على أي موضع مخفي لكشفه.":"ظهرت الكلمات الفارقة.");
@@ -803,7 +818,7 @@ function reminderPanel(){
   const statusEl=el("p",{class:"hint reminder-status",role:"status"},
     !supported?"المتصفح الحالي لا يدعم إشعارات التنبيه.":
     perm==="denied"?"إشعارات المتصفح محظورة. يمكنك تفعيلها من إعدادات المتصفح.":
-    cfg.enabled?"التذكير اليومي مفعّل الساعة "+cfg.time+".":"فعّل التذكير اليومي ليصلك تنبيه بوِردك ومراجعاتك المستحقة.");
+    cfg.enabled?"التذكير اليومي مفعّل الساعة "+cfg.time+".":"فعّل التذكير اليومي لتنبيهك بوِردك ومراجعاتك المستحقة.");
   const timeInput=el("input",{type:"time",id:"reminder-time",value:cfg.time,change:e=>{
     reminder.setConfig({time:e.target.value});
     statusEl.textContent="حُدّث وقت التذكير إلى "+e.target.value+".";
@@ -829,10 +844,12 @@ function reminderPanel(){
   },"btn"):null;
   return el("section",{class:"panel reminder-panel","aria-labelledby":"reminder-title"},
     el("h2",{id:"reminder-title",class:"panel-title"},"التذكير اليومي"),
+    hint("يعمل التذكير ما دام التطبيق مفتوحًا في المتصفح، ولا يصل بعد إغلاقه."),
     el("div",{class:"reminder-row"},el("label",{class:"field-label",for:"reminder-time"},"وقت التذكير"),timeInput),
     el("div",{class:"actions"},toggleBtn,testBtn),
     statusEl);
 }
+const parallelTitle="لهذه الآية مواضع متشابهة — اضغط للتسميع أو الكشف";
 function mushafPage(pageNum){
   const totalPages=engine.pageCount||604;
   const page=Math.max(1,Math.min(totalPages,Number(pageNum)||1));
@@ -878,7 +895,7 @@ function mushafPage(pageNum){
       sheet.append(currentBlock);
     }
     const hasPar=engine.hasParallels(v.id);
-    const ayahSpan=el("span",{class:"mushaf-ayah"+(hasPar?" has-parallel":""),role:"button",tabindex:"0","data-ayah":v.a,title:hasPar?"لهذه الآية مواضع متشابهة — اضغط للتسميع أو الكشف":null},
+    const ayahSpan=el("span",{class:"mushaf-ayah"+(hasPar?" has-parallel":""),role:"button",tabindex:"0","data-ayah":v.a,"data-id":v.id,title:hasPar?parallelTitle:null},
       v.text+" ",el("span",{class:"ayah-num"},"﴿"+ar(v.a)+"﴾")," ");
     const activate=()=>{
       if(sheet.classList.contains("hide-verses")){ayahSpan.classList.toggle("revealed");labelAyah(ayahSpan);return}
@@ -949,6 +966,15 @@ function render(){
 }
 if(!engine||!data?.verses?.length||!lessons){main.replaceChildren(el("p",{class:"loading",role:"alert"},"تعذّر تحميل بيانات المصحف. أعد فتح الصفحة بعد اكتمال التحميل."));return}
 if(!review){main.replaceChildren(el("p",{class:"loading",role:"alert"},"تعذّر تحميل المراجعة. أعد تحميل الصفحة لبدء التسميع."));return}
+const navMore=document.getElementById("nav-more"),navExtra=document.getElementById("nav-extra");
+const setNavMenu=open=>{navExtra.classList.toggle("is-open",open);navMore.setAttribute("aria-expanded",String(open))};
+navMore.addEventListener("click",()=>setNavMenu(!navExtra.classList.contains("is-open")));
+document.addEventListener("click",e=>{if(!navMore.contains(e.target))setNavMenu(false)});
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape"||!navExtra.classList.contains("is-open"))return;
+  setNavMenu(false);navMore.focus();
+});
+window.addEventListener("hashchange",()=>setNavMenu(false));
 document.querySelector(".skip").addEventListener("click",e=>{e.preventDefault();focusMain()});
 window.addEventListener("hashchange",()=>{render();focusMain()});
 window.addEventListener("storage",e=>{
@@ -1023,6 +1049,10 @@ if(!parallelsReady){
     ensureParallels().then(ok=>{
       if(!ok)return;
       updateNav();
+      if(currentView==="mushaf")main.querySelectorAll(".mushaf-ayah").forEach(node=>{
+        if(!engine.hasParallels(node.dataset.id))return;
+        node.classList.add("has-parallel");node.title=parallelTitle;
+      });
       if(currentView==="home"&&review.list().length)render();
       else if(currentView==="home"&&(mode==="parallel"||mode==="distinctive"))refreshSetup();
     });
