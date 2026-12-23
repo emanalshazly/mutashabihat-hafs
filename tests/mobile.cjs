@@ -46,12 +46,14 @@ async function checkMobile() {
     await gharib.click();
     await page.waitForURL("**/#gharib");
     assert.equal(await gharib.isVisible(), false);
-    assert.match(await more.getAttribute("class"), /is-current/);
+    await page.locator("#nav-more.is-current").waitFor();
+    // The glossary loads on demand, so wait for the page to reach its full height.
+    await page.locator(".word-meanings").waitFor();
 
     // The last control of a page stays above the bar.
     await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
     const foot = await page.locator(".site-foot").boundingBox();
-    assert.ok(foot.y + foot.height <= bar.y + 1);
+    assert.ok(foot.y + foot.height <= bar.y + 1, `footer ends at ${foot.y + foot.height}, bar starts at ${bar.y}`);
 
     await page.goto(url + "#parallels/2");
     await page.locator(".directory-list button").first().click();
