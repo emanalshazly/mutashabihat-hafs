@@ -9,11 +9,20 @@
   // Comparison keys are private. Each prompt and answer is sliced from the unaltered verse.
   const annotations = /[\u0640\u06D6-\u06E4\u06E8-\u06ED]/gu;
   const vowels = /[\u064B-\u0653\u0670\u06E5-\u06E7]/gu;
-  function wordKeys(raw) {
+  // The Quran's words repeat heavily, so each written form is normalized once.
+  function memo(derive) {
+    const seen = new Map();
+    return raw => {
+      let value = seen.get(raw);
+      if (value === undefined) seen.set(raw, value = derive(raw));
+      return value;
+    };
+  }
+  const wordKeys = memo(raw => {
     const exact = raw.replace(annotations, "").normalize("NFC");
     const family = exact.normalize("NFD").replace(vowels, "").normalize("NFC").replace(/ٱ/gu, "ا");
     return { exact, family };
-  }
+  });
 
   function wordsIn(text) {
     const words = [];
@@ -26,10 +35,8 @@
 
   // The authored cues may use ordinary imla'i spelling. These looser keys are used
   // only to locate a cue, never to determine that a word occurs once in the Quran.
-  function cueKey(raw) {
-    return raw.normalize("NFD").replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/gu, "")
-      .replace(/ٱ/gu, "ا").replace(/ى/gu, "ي");
-  }
+  const cueKey = memo(raw => raw.normalize("NFD").replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/gu, "")
+    .replace(/ٱ/gu, "ا").replace(/ى/gu, "ي"));
 
   function positionOfCue(words, phrase) {
     if (!phrase) return -1;

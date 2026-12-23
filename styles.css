@@ -161,7 +161,6 @@ select{width:100%;min-height:47px;padding:6px 13px 6px 38px;border:1px solid #cb
 .recitation-player .recitation-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
 .recitation-fields .select-wrap{display:block}
 @media(min-width:541px) and (max-width:860px){.head-inner{flex-direction:column;gap:0}.head-inner nav{justify-content:center;gap:1.2rem;min-height:2.8rem}.wordmark{margin-top:5px}}
-@media(max-width:540px){.head-inner nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:auto;gap:0 6px;padding-bottom:4px}.head-inner nav a{justify-content:center;min-height:34px;white-space:nowrap}}
 .backup-panel{margin-top:20px}
 .backup-panel .muted{margin-block:8px 14px}
 .backup-status{margin-top:10px;min-height:1.2em}
@@ -258,3 +257,18 @@ html[data-theme="dark"] .mushaf-ayah:hover{background:#21322a}
 html[data-theme="dark"] .mushaf-sheet.hide-verses .mushaf-ayah:not(.revealed){background:#26362e}
 html[data-theme="dark"] .plan-config input,html[data-theme="dark"] .reminder-row input{background:#121c18;border-color:#31453c;color:#e5ebe4}
 html[data-theme="dark"] .plan-row.is-done{background:#1c3326;border-color:#4d8a65}
+
+/* Navigation: inline on wide screens, a bottom bar with a "more" menu on phones. */
+#nav-extra{display:contents}
+#nav-more{display:none}
+@media(max-width:540px){
+  .head-inner nav{position:fixed;z-index:4;inset:auto 0 0;width:auto;height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:var(--white);border-top:1px solid var(--border);padding:0 4px env(safe-area-inset-bottom)}
+  .head-inner nav>a,#nav-more{display:flex;justify-content:center;align-items:center;gap:3px;min-height:56px;padding:0;font-size:.76rem;white-space:nowrap;border:0;border-top:3px solid transparent;border-radius:0;color:var(--muted)}
+  .head-inner nav>a[aria-current=page],#nav-more.is-current{border-color:#99773e;color:var(--deep);font-weight:bold}
+  .nav-long{display:none}
+  #nav-extra{display:none;position:absolute;bottom:100%;inset-inline-end:8px;min-width:190px;margin-bottom:8px;padding:6px;background:var(--white);border:1px solid var(--border);border-radius:12px;box-shadow:0 6px 24px #17332b26}
+  #nav-extra.is-open{display:grid}
+  #nav-extra a{min-height:46px;padding:4px 14px;border:0;font-size:.9rem}
+  html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  body{padding-bottom:calc(59px + env(safe-area-inset-bottom))}
+}

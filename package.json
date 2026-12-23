@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node tools/serve.cjs 4187 127.0.0.1",
     "test": "node --test \"tests/*.test.cjs\"",
-    "test:browser": "node tests/browser.cjs && node tests/study-browser.cjs && node tests/audio.cjs && node tests/offline.cjs"
+    "test:browser": "node tests/browser.cjs && node tests/study-browser.cjs && node tests/audio.cjs && node tests/mobile.cjs && node tests/offline.cjs"
   },
   "devDependencies": {
     "playwright": "^1.63.0"
