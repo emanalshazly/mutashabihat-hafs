@@ -29,7 +29,7 @@ const CORE_ASSETS = [
   "./data/pages.js",
   "./data/lessons.js",
   "./engine.js",
-  "./review.js",
+  "./fsrs.js", "./review.js",
   "./practice.js",
   "./notes.js",
   "./plan.js",

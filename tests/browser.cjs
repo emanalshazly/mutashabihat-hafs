@@ -78,7 +78,7 @@ try{
   await configure("surah",19,"link");await start();
   const prompt=await page.locator(".prompt-box .quran").textContent();await reveal();
   assert.equal(await page.locator(".verse-box .quran").first().textContent(),prompt);
-  assert.equal(await page.locator(".verse-box").count()>=2,true);assert.ok(await page.locator(".explanation a").first().getAttribute("href"));
+  assert.equal(await page.locator(".verse-box").count()>=2,true);assert.equal(await page.locator(".explanation:empty").count(),0);
   await home();await configure("surah",53,"unique");await start();await reveal();assert.ok((await page.locator(".explanation .quran").textContent()).length>0);
   await home();await configure("surah",7,"distinctive");await start();await reveal();assert.ok(await page.locator(".verse-box mark").count()>=1);
   await home();await configure("surah",1,"completion");await start();await reveal();await btn("أحتاج إلى مراجعة").click();

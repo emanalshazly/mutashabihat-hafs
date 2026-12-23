@@ -272,3 +272,7 @@ html[data-theme="dark"] .plan-row.is-done{background:#1c3326;border-color:#4d8a6
   html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
   body{padding-bottom:calc(59px + env(safe-area-inset-bottom))}
 }
+
+/* Explanation kind and error report. */
+.explanation .explanation-kind{margin:0 0 6px;font-size:.75rem;color:var(--muted)}
+.report-link{display:inline-block;margin-top:10px;padding:6px 0;font-size:.75rem;color:var(--muted);text-decoration:underline}

@@ -46,10 +46,10 @@ test("successful due recalls advance once per day; overdue reviews use the actua
   c.store.mark(forward);
   for (const [year, month, day, expected, stage] of [
     [2026, 12, 10, "2026-12-13", 1],
-    [2026, 12, 13, "2026-12-20", 2],
-    [2026, 12, 20, "2027-01-03", 3],
-    [2027, 1, 3, "2027-02-02", 4],
-    [2027, 2, 2, "2027-03-04", 4]
+    [2026, 12, 13, "2026-12-27", 2],
+    [2026, 12, 27, "2027-02-22", 3],
+    [2027, 2, 22, "2027-09-06", 4],
+    [2027, 9, 6, "2028-09-05", 4]
   ]) {
     c.at(year, month, day);
     assert.equal(c.reopen().due().length, 1);
@@ -152,6 +152,18 @@ test("calendar-day scheduling crosses leap days and daylight-saving boundaries",
   }
 });
 
+test("saving a mistake again keeps the memory state learned so far", () => {
+  const c = calendar();
+  c.store.mark(forward);
+  c.at(2026, 12, 9);
+  const learned = c.store.grade(forward, 3);
+  c.at(2026, 12, 12);
+  const saved = c.store.mark(forward);
+  assert.equal(saved.stability, learned.stability);
+  assert.equal(saved.reps, learned.reps);
+  assert.equal(saved.due, "2026-12-13");
+});
+
 test("FSRS 4-grade scheduling differentiates Hard, Good, Easy, and Again beyond 30 days", () => {
   const c = calendar();
   c.store.mark(forward);
@@ -160,7 +172,7 @@ test("FSRS 4-grade scheduling differentiates Hard, Good, Easy, and Again beyond 
   assert.equal(preview[1], 1);
   assert.equal(preview[2], 2);
   assert.equal(preview[3], 3);
-  assert.equal(preview[4], 6);
+  assert.equal(preview[4], 8);
 
   // First Good advances 3 days
   const r1 = c.store.grade(forward, 3);
@@ -182,7 +194,8 @@ test("FSRS 4-grade scheduling differentiates Hard, Good, Easy, and Again beyond 
   const [y3, m3, d3] = r3.due.split("-").map(Number);
   c.at(y3, m3, d3);
   const r4 = c.store.grade(forward, 4);
-  assert.ok(r4.stability > 30 && r4.stability <= 365);
+  assert.ok(r4.stability > 30);
+  assert.ok(Math.round((new Date(r4.due) - new Date(y3, m3 - 1, d3)) / 86400000) <= 365, "interval is capped at a year");
 
   // Again resets due to tomorrow, increments lapses, and raises difficulty
   const lapsed = c.store.grade(forward, 1);

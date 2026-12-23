@@ -122,8 +122,10 @@ test("link asks for the adjacent ayah and excludes a link crossing a range bound
     assert.ok(c.note.trim() && c.url);
   }
   const example = createEngine(data, { links: [{ a: "2:141", b: "2:142", note: "fixture" }] });
-  assert.equal(example.count(range("surah", 2), "link"), 1);
-  assert.equal(example.count(range("juz", 1), "link"), 0);
+  assert.equal(example.count(range("surah", 2), "link"), 285);
+  assert.equal(example.getCard("link|2:141|2:142").note, "fixture");
+  assert.equal(example.getCard("link|2:142|2:143").note, "");
+  assert.equal(example.count(range("juz", 1), "link"), 146);
   assert.equal(example.getCard("link|2:141|2:142", range("juz", 1)), null);
 });
 

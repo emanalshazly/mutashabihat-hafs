@@ -28,3 +28,7 @@ Include the applicable copyright and full license with copies of the font files.
 ## Recitation audio
 
 The player streams the selected reciter's recordings from the Al Quran Cloud CDN operated by Islamic Network. The repository contains the player and audio edition identifiers. The recordings remain on the provider's servers. [Al Quran Cloud documentation for streaming](https://alquran.cloud/cdn)
+
+## ts-fsrs
+
+`fsrs.js` is a minified copy of [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) 6.0.1, used to schedule reviews. It is released under the MIT License; the copyright notice and licence text are kept at the top of the file.

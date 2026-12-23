@@ -27,6 +27,7 @@ Saved pairs, review dates and daily goals are stored in the current browser. Loc
 
 - `data/` contains the Quran text, divisions, glossary and verse comparisons.
 - `engine.js`, `app.js`, `audio.js`, `review.js` and `practice.js` implement practice, playback and review. The interface is in `index.html` and `styles.css`.
+- Review dates come from `fsrs.js`, a minified copy of [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) 6.0.1.
 - The in-app **المصادر** page links to the references. See [third-party notices](THIRD-PARTY-NOTICES.md) for the text, fonts and other materials.
 
 ```sh
