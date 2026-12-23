@@ -165,12 +165,13 @@
       }
     }
     addParallels(lessons.parallels || []);
+    const curated = new Map();
     for (const item of lessons.links || []) {
-      const verse = byId.get(item.a);
-      const other = byId.get(item.b);
-      if (verse && other && other.s === verse.s && other.a === verse.a + 1 && item.note?.trim()) {
-        addEntry(verse, "link", other.id, { link: item, other });
-      }
+      if (item.note?.trim()) curated.set(item.a + "|" + item.b, item);
+    }
+    for (const verse of byId.values()) {
+      const other = byId.get(verse.s + ":" + (verse.a + 1));
+      if (other) addEntry(verse, "link", other.id, { link: curated.get(verse.id + "|" + other.id) || {}, other });
     }
 
     function inScope(verse, scope) {

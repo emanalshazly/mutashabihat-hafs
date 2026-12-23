@@ -71,6 +71,12 @@ async function checkMobile() {
     await page.getByRole("button", { name: "أظهر الكلمة الفارقة", exact: true }).click();
     assert.equal(await mark.getAttribute("tabindex"), null);
 
+    // Each comparison says what kind of explanation it is and offers an error report.
+    const kind = await page.locator(".comparison .explanation-kind").first().innerText();
+    assert.match(kind, /توجيه مسنود|مقارنة لفظية/);
+    const report = await page.locator(".comparison .report-link").first().getAttribute("href");
+    assert.match(new URL(report).searchParams.get("body"), /الموضع: .+ مع /);
+
     // Wide screens keep every link inline, with no "more" button.
     await page.setViewportSize({ width: 1200, height: 800 });
     assert.equal(await more.isVisible(), false);

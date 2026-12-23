@@ -376,13 +376,21 @@ function gharibPage(verse){
         el("div",{},el("label",{class:"field-label",for:"gharib-ayah"},"الآية"),el("div",{class:"select-wrap"},verseSelect))),
       el("h2",{class:"panel-title"},verseRef(verse)),el("p",{class:"quran study-verse"},verse.text),gharibEntry(verse),nav));
 }
-function explanation(note,source,url,sources=[]){
+const scholarlyBooks=/الكرماني|أسرار التكرار|ملاك التأويل|ابن جماعة|الكسائي|العباد/;
+function reportLink(refs,note){
+  const query=new URLSearchParams({title:"خطأ في توجيه: "+refs,body:"الموضع: "+refs+"\n\nالنص المعروض:\n"+note+"\n\nما الخطأ؟\n"});
+  return el("a",{class:"report-link",href:"https://github.com/emanalshazly/mutashabihat-hafs/issues/new?"+query,target:"_blank",rel:"noopener noreferrer"},"أبلغ عن خطأ (يتطلب حساب GitHub)");
+}
+function explanation(note,source,url,sources=[],refs=""){
   if(!note&&!source)return null;
   const links=new Map();
   if(url&&source)links.set(url,source);
   for(const ref of sources)if(ref.url&&ref.label&&!links.has(ref.url))links.set(ref.url,ref.label);
-  return el("div",{class:"explanation"},note?el("p",{},note):null,source&&!url?hint(source):null,
-    el("div",{class:"citations"},...Array.from(links,([href,label])=>cite(label,href))));
+  const scholarly=[source,...links.values()].some(label=>scholarlyBooks.test(label||""));
+  const kind=note&&refs?el("div",{class:"explanation-kind"},scholarly?"توجيه مسنود إلى كتاب في المتشابه":"مقارنة لفظية أعدّها التطبيق، والمراجع لمعنى الآيتين"):null;
+  return el("div",{class:"explanation"},kind,note?el("p",{},note):null,source&&!url?hint(source):null,
+    el("div",{class:"citations"},...Array.from(links,([href,label])=>cite(label,href))),
+    note&&refs?reportLink(refs,note):null);
 }
 function comparisonBlock(comparison,scopeAtStart,card){
   const {from,to,lesson}=comparison;
@@ -433,7 +441,7 @@ function comparisonBlock(comparison,scopeAtStart,card){
       announce(masked?"أُخفيت الكلمات الفارقة. اضغط على أي موضع مخفي لكشفه.":"ظهرت الكلمات الفارقة.");
     },"btn",{"aria-pressed":"false"});
   }
-  const difference=explanation(lesson.note,lesson.source,lesson.url,lesson.sources);
+  const difference=explanation(lesson.note,lesson.source,lesson.url,lesson.sources,verseRef(from)+" مع "+verseRef(to));
   if(difference)difference.prepend(el("h2",{class:"difference-title"},"الفرق بين الآيتين"));
   let noteBox=null;
   if(notes){
@@ -521,7 +529,7 @@ function locateSession(){
       right?"أحسنت! الموضع الصحيح هو "+verseRef(c.verse)+".":"الموضع الصحيح هو "+verseRef(c.verse)+"."));
     if(c.comparisons.length){
       const first=c.comparisons[0];
-      const diff=explanation(first.lesson.note,first.lesson.source,first.lesson.url,first.lesson.sources);
+      const diff=explanation(first.lesson.note,first.lesson.source,first.lesson.url,first.lesson.sources,verseRef(c.verse)+" مع "+verseRef(first.to));
       if(diff){diff.prepend(el("h2",{class:"difference-title"},"الفرق مع النظير ("+verseRef(first.to)+")"));article.append(diff)}
     }
     const nextActions=el("div",{class:"actions locate-next"});
@@ -942,7 +950,8 @@ function sourcesPage(){
       p("من مصادر اختيار المواضع فهرس «المتشابهات – نظائر كل آية» من الموسوعة القرآنية بمركز أصول، إصدار ٥ ديسمبر ٢٠٢٦. ",cite("بيانات الموسوعة القرآنية","https://quranpedia.net/dumps")," · ",cite("رخصة البيانات","https://quranpedia.net/dumps/LICENSE.md")),
       p(cite("أسرار التكرار للكرماني","https://shamela.ws/book/3580")," · ",cite("ملاك التأويل لابن الزبير","https://shamela.ws/book/1419")," · ",cite("كشف المعاني لابن جماعة","https://shamela.ws/book/1403")," · ",cite("آيات متشابهات الألفاظ لعبد المحسن العباد","https://shamela.ws/book/10901")," · ",cite("تفسير السعدي","https://shamela.ws/book/42")," · ",cite("دراسة كتاب الكرماني بمركز تفسير","https://tafsir.net/articles/11306"))),
     section("اللفظ الذي ورد مرة واحدة",p("نحصي الكلمة بصيغتها المكتوبة في آيات المصحف كله. الواو المتصلة جزء من الكلمة، ولكلٍّ من «وأقيموا» و«أقيموا» عدّ مستقل. يعرض التدريب أمثلة منتقاة من هذا الإحصاء."),p(cite("المعجم المفهرس الشامل لألفاظ القرآن الكريم · عبد الله إبراهيم جلغوم","https://tafsir.net/publications/13392"))),
-    section("الترابط بين الآيات",p("يظهر شرح الصلة بين الآيتين بعد التسميع. من المراجع نظم الدرر للبقاعي، وتيسير الكريم الرحمن للسعدي، والمختصر في تفسير القرآن الكريم لمركز تفسير."),p(cite("نظم الدرر للبقاعي في المكتبة الشاملة","https://shamela.ws/book/9098")," · ",cite("علم المناسبات بين السور والآيات · مصطفى الباجقني، مركز تفسير","https://tafsir.net/articles/10940")))
+    section("جدولة المراجعة",p("تُحدد مواعيد مراجعة المواضع المحفوظة بخوارزمية FSRS على حسب تقييمك لتسميعك، ومن نسيتَه يعود في اليوم التالي."),p(cite("مكتبة ts-fsrs (رخصة MIT)","https://github.com/open-spaced-repetition/ts-fsrs"))),
+    section("الترابط بين الآيات",p("يشمل التدريب كل آيتين متتاليتين في السورة، ويظهر شرح الصلة بعد التسميع للمواضع المشروحة فقط، وهي قليلة. من المراجع نظم الدرر للبقاعي، وتيسير الكريم الرحمن للسعدي، والمختصر في تفسير القرآن الكريم لمركز تفسير."),p(cite("نظم الدرر للبقاعي في المكتبة الشاملة","https://shamela.ws/book/9098")," · ",cite("علم المناسبات بين السور والآيات · مصطفى الباجقني، مركز تفسير","https://tafsir.net/articles/10940")))
   ));
 }
 function render(){

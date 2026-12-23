@@ -2,7 +2,10 @@
   "use strict";
 
   const prefix = "mutashabihat.review.v1:";
-  const intervals = [3, 7, 14, 30];
+  const lastStage = 4;
+  const FSRS = global.FSRS || require("./fsrs.js");
+  // Reviews are planned by calendar day, so same-day learning steps are off.
+  const scheduler = FSRS.fsrs(FSRS.generatorParameters({ enable_fuzz: false, enable_short_term: false, maximum_interval: 365 }));
 
   function identity(id) {
     if (typeof id !== "string" || !id) return null;
@@ -27,14 +30,12 @@
     return localDay(new Date(year, month - 1, day, 12)) === value;
   }
 
+  // Stability assumed for rows saved with a stage but no FSRS memory state.
   const legacyStability = [1, 3, 7, 14, 30];
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
-  function dayDiff(fromDay, toDay) {
-    const [y1, m1, d1] = fromDay.split("-").map(Number);
-    const [y2, m2, d2] = toDay.split("-").map(Number);
-    return Math.max(0, Math.round((new Date(y2, m2 - 1, d2, 12) - new Date(y1, m1 - 1, d1, 12)) / 86400000));
-  }
+  // A local calendar day as a UTC instant, so elapsed days ignore clock changes.
+  const dayStamp = date => new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12));
 
   function decode(raw, storedId, today) {
     let row;
@@ -46,7 +47,7 @@
     // Previous releases saved the card and timestamp, without a due date.
     const savedDay = localDay(savedAt);
     const due = validDay(row.due) ? row.due : (savedDay < today ? savedDay : today);
-    const stage = Number.isInteger(row.stage) && row.stage >= 0 ? Math.min(row.stage, intervals.length) : 0;
+    const stage = Number.isInteger(row.stage) && row.stage >= 0 ? Math.min(row.stage, lastStage) : 0;
     const decoded = { id: row.id, when: row.when, due, stage };
     if (typeof row.stability === "number" && Number.isFinite(row.stability) && row.stability > 0) {
       decoded.stability = Number(row.stability.toFixed(2));
@@ -60,59 +61,32 @@
   }
 
   function scheduleFsrs(previous, rating, date) {
-    const today = localDay(date);
-    const prevStage = previous?.stage || 0;
-    const prevS = previous?.stability ?? legacyStability[Math.min(prevStage, legacyStability.length - 1)];
-    const prevD = previous?.difficulty ?? 5;
-    const prevReps = previous?.reps ?? prevStage;
-    const prevLapses = previous?.lapses ?? 0;
-    const elapsed = previous ? dayDiff(localDay(new Date(previous.when)), today) : 0;
-    const r = Math.exp(Math.log(0.9) * elapsed / Math.max(0.5, prevS));
-
-    let stability, difficulty, days, stage, reps = prevReps, lapses = prevLapses;
-    if (rating === 1) {
-      difficulty = clamp(prevD + 1.5, 1, 10);
-      stability = Math.max(0.5, prevS * 0.35);
-      days = 1;
-      stage = 0;
-      lapses = prevLapses + 1;
-    } else if (prevReps === 0) {
-      const initial = { 2: [2, 0.6], 3: [3, -0.15], 4: [6, -0.8] }[rating];
-      stability = initial[0];
-      difficulty = clamp(prevD + initial[1], 1, 10);
-      days = stability;
-      stage = Math.min(prevStage + 1, intervals.length);
-      reps = 1;
-    } else if (rating === 2) {
-      difficulty = clamp(prevD + 0.6, 1, 10);
-      stability = clamp(Math.max(1, prevS * 1.2), 1, 365);
-      days = Math.max(1, Math.round(stability));
-      stage = Math.min(prevStage + 1, intervals.length);
-      reps = prevReps + 1;
-    } else if (rating === 4) {
-      difficulty = clamp(prevD - 0.8, 1, 10);
-      const gain = 1 + (11 - prevD) * 0.16 * (2 - r);
-      stability = clamp(Math.max(prevS + 2, prevS * gain * 1.35), 2, 365);
-      days = Math.max(2, Math.round(stability));
-      stage = Math.min(prevStage + 1, intervals.length);
-      reps = prevReps + 1;
-    } else {
-      difficulty = clamp(prevD - 0.15, 1, 10);
-      const gain = 1 + (11 - prevD) * 0.16 * (2 - r);
-      stability = clamp(Math.max(prevS + 1, prevS * gain), 1, 365);
-      days = Math.max(1, Math.round(stability));
-      stage = Math.min(prevStage + 1, intervals.length);
-      reps = prevReps + 1;
+    const now = dayStamp(date);
+    const stage = previous?.stage || 0;
+    let card = FSRS.createEmptyCard(now);
+    if (previous && (previous.stability || stage > 0)) {
+      card = {
+        ...card,
+        state: FSRS.State.Review,
+        stability: previous.stability ?? legacyStability[stage],
+        difficulty: previous.difficulty ?? 5,
+        reps: previous.reps ?? stage,
+        lapses: previous.lapses ?? 0,
+        last_review: dayStamp(new Date(previous.when))
+      };
     }
-
+    const next = scheduler.next(card, now, rating).card;
+    // A forgotten pair always comes back tomorrow.
+    const days = rating === 1 ? 1 : Math.max(1, next.scheduled_days);
     return {
       days,
       due: localDay(date, days),
-      stage,
-      stability: Number(stability.toFixed(2)),
-      difficulty: Number(difficulty.toFixed(2)),
-      reps,
-      lapses
+      stage: rating === 1 ? 0 : Math.min(stage + 1, lastStage),
+      stability: Number(next.stability.toFixed(2)),
+      difficulty: Number(next.difficulty.toFixed(2)),
+      reps: next.reps,
+      // The library counts a lapse only from its review state.
+      lapses: (previous?.lapses ?? 0) + (rating === 1 ? 1 : 0)
     };
   }
 
@@ -174,22 +148,13 @@
       if (!key) return null;
       const date = new Date(now());
       const previous = read(localDay(date)).get(key);
-      const row = { id: previous?.id || id, when: date.getTime(), due: localDay(date, 1), stage: 0 };
+      const row = { ...previous, id: previous?.id || id, when: date.getTime(), due: localDay(date, 1), stage: 0 };
       write(key, row);
       return row;
     }
 
     function pass(id) {
-      const key = identity(id);
-      if (!key) return null;
-      const date = new Date(now());
-      const today = localDay(date);
-      const previous = read(today).get(key);
-      if (!previous || previous.due > today) return previous || null;
-      const days = intervals[Math.min(previous.stage, intervals.length - 1)];
-      const row = { id: previous.id, when: date.getTime(), due: localDay(date, days), stage: Math.min(previous.stage + 1, intervals.length) };
-      write(key, row);
-      return row;
+      return grade(id, 3);
     }
 
     function grade(id, rating) {
