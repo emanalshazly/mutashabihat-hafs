@@ -1,7 +1,17 @@
 /* Service Worker for وِرد التسميع | متشابهات القرآن */
 "use strict";
 
-const CACHE_NAME = "mutashabihat-hafs-v4";
+// The release build replaces "dev" with a hash of the published files.
+const BUILD = "dev";
+const CACHE_NAME = "mutashabihat-hafs-" + BUILD;
+// A release is served from its own cache so a page never mixes files of two builds.
+// An unstamped copy (local run or direct hosting) asks the network first.
+const RELEASE = BUILD !== "dev";
+
+// The same manifest the app uses for on-demand data.
+importScripts("./data/scripts.js");
+const LAZY = self.QURAN_LAZY_SCRIPTS;
+
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -29,10 +39,12 @@ const CORE_ASSETS = [
   "./app.js"
 ];
 
+const DATA_ASSETS = [...LAZY.parallels, LAZY.gharib].map(file => "./" + file);
+
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(CORE_ASSETS))
+      .then(cache => cache.addAll([...CORE_ASSETS, ...DATA_ASSETS].map(url => new Request(url, { cache: "no-cache" }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -40,7 +52,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith("mutashabihat-hafs-") && key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -48,34 +60,25 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const { request } = event;
   if (request.method !== "GET") return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-
-  if (request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html")) {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then(hit => hit || caches.match("./index.html")))
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(request).then(cached => {
-      const network = fetch(request).then(response => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
-        }
-        return response;
-      });
-      return cached || network;
-    })
-  );
+  if (new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith(respond(request));
 });
+
+async function respond(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const stored = async () => (await cache.match(request)) ||
+    (request.mode === "navigate" ? cache.match("./index.html") : undefined);
+  if (RELEASE) {
+    const hit = await stored();
+    if (hit) return hit;
+  }
+  try {
+    const response = await fetch(request);
+    if (response.ok && !RELEASE) cache.put(request, response.clone()).catch(() => {});
+    return response;
+  } catch (error) {
+    const hit = await stored();
+    if (hit) return hit;
+    throw error;
+  }
+}

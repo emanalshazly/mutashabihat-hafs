@@ -30,9 +30,11 @@ Saved pairs, review dates and daily goals are stored in the current browser. Loc
 - The in-app **المصادر** page links to the references. See [third-party notices](THIRD-PARTY-NOTICES.md) for the text, fonts and other materials.
 
 ```sh
-node --test "tests/*.test.cjs"
+npm test
+npm install && npx playwright install chromium   # once, for the browser tests
+npm run test:browser
 pwsh -File scripts/build-quran.ps1 -Check
 pwsh -File scripts/build-public.ps1 -OutputDirectory _site
 ```
 
-The build expects an empty output directory. Pushing to `main` runs the Quran source check and unit tests, then publishes the static files to GitHub Pages.
+The build expects an empty output directory. Pushing to `main` runs the Quran source check and unit tests, then publishes the static files to GitHub Pages. Pull requests run the same checks without publishing. The release build stamps `sw.js` so each release has its own offline cache.

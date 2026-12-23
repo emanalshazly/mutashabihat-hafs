@@ -39,4 +39,15 @@ foreach ($relative in $files) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
     [IO.File]::Copy((Join-Path $sourceRoot $relative), $target)
 }
+# Stamp the service worker so each release gets its own cache.
+$digests = foreach ($relative in ($files | Sort-Object -Unique)) {
+    "$relative " + (Get-FileHash -LiteralPath (Join-Path $releaseRoot $relative) -Algorithm SHA256).Hash
+}
+$sha = [Security.Cryptography.SHA256]::Create()
+$build = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($digests -join "`n"))[0..7] | ForEach-Object { $_.ToString('x2') })
+$workerPath = Join-Path $releaseRoot 'sw.js'
+$worker = [IO.File]::ReadAllText($workerPath)
+$marker = 'const BUILD = "dev";'
+if (-not $worker.Contains($marker)) { throw 'sw.js has no build marker to stamp.' }
+[IO.File]::WriteAllText($workerPath, $worker.Replace($marker, "const BUILD = `"$build`";"), [Text.UTF8Encoding]::new($false))
 Write-Output $releaseRoot
