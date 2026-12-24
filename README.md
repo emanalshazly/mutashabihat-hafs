@@ -39,3 +39,7 @@ pwsh -File scripts/build-public.ps1 -OutputDirectory _site
 ```
 
 The build expects an empty output directory. Pushing to `main` runs the Quran source check and unit tests, then publishes the static files to GitHub Pages. Pull requests run the same checks without publishing. The release build stamps `sw.js` so each release has its own offline cache.
+
+## License
+
+The program code is released under the [MIT License](LICENSE). The Quran text, lessons, glossary, fonts and recitations are not covered by it; see [third-party notices](THIRD-PARTY-NOTICES.md).
