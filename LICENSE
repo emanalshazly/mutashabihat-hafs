@@ -19,15 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR PERFORMANCE OF THE
 SOFTWARE.
-
-------------------------------------------------------------------------------
-Scope
-
-"Software" above means the program code of this project only: its HTML, CSS,
-JavaScript, scripts and tests.
-
-This license does not cover the contents of the data/ folder (including the
-Quran text, divisions, glossary and verse comparisons), the fonts and other
-files in assets/, the recitation audio, or quoted and referenced works. Those
-remain under their own terms; see THIRD-PARTY-NOTICES.md. fsrs.js is a
-third-party library under its own MIT License, kept at the top of that file.

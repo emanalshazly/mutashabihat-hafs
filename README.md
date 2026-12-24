@@ -42,4 +42,4 @@ The build expects an empty output directory. Pushing to `main` runs the Quran so
 
 ## License
 
-The program code is released under the [MIT License](LICENSE). The Quran text, lessons, glossary, fonts and recitations are not covered by it; see [third-party notices](THIRD-PARTY-NOTICES.md).
+The program code is released under the [MIT License](LICENSE); [NOTICE](NOTICE) says what it covers. The Quran text, lessons, glossary, fonts and recitations are not covered by it; see [third-party notices](THIRD-PARTY-NOTICES.md).
