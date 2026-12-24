@@ -77,6 +77,20 @@ async function checkMobile() {
     const report = await page.locator(".comparison .report-link").first().getAttribute("href");
     assert.match(new URL(report).searchParams.get("body"), /الموضع: .+ مع /);
 
+    // Search by ordinary spelling, then open the verse or recite it.
+    await page.locator("a.tool-btn[data-nav=search]").click();
+    await page.locator("#search-input").fill("ويقيمون الصلاه");
+    const hit = page.locator('.search-results li[data-id="2:3"]');
+    await hit.waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await hit.locator("a.btn").click();
+    await page.waitForURL("**/#mushaf/2");
+    await page.locator('.mushaf-ayah[data-id="2:3"]').waitFor();
+    await page.goBack();
+    assert.equal(await page.locator("#search-input").inputValue(), "ويقيمون الصلاه");
+    await hit.getByRole("button").click();
+    await page.getByRole("button", { name: "كشف الإجابة", exact: true }).waitFor();
+
     // Wide screens keep every link inline, with no "more" button.
     await page.setViewportSize({ width: 1200, height: 800 });
     assert.equal(await more.isVisible(), false);

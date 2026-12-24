@@ -279,3 +279,13 @@ html[data-theme="dark"] .plan-row.is-done{background:#1c3326;border-color:#4d8a6
 
 /* Touch targets: text links that act as controls are at least 24px tall (WCAG 2.5.8). */
 .session-bar .text-link,.citations a{display:inline-flex;align-items:center;min-height:28px}
+
+/* Verse search. */
+a.tool-btn{text-decoration:none}
+a.tool-btn[aria-current=page]{background:var(--green);color:#fffdf2;border-color:var(--green)}
+#search-input{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--white);color:var(--ink);font:inherit}
+.search-results{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px}
+.search-results li{border-top:1px solid var(--border);padding-top:12px}
+.search-status{margin-top:14px;min-height:1.2em}
+.search-results .quran{margin:6px 0 10px;font-size:calc(1.5rem * var(--quran-scale));line-height:2.1}
+@media(max-width:380px){.head-brand{gap:6px}.wordmark{font-size:23px;gap:4px}.display-tools{gap:4px}}

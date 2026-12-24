@@ -269,6 +269,10 @@
       method, availableScopes, addParallels,
       pageCount: pageBounds.length,
       pageVerses: page => byPage.get(Number(page)) || [],
+      pageOf: id => {
+        for (const [page, verses] of byPage) if (verses.some(v => v.id === id)) return page;
+        return 1;
+      },
       pageOfSurah: surah => surahFirstPage.get(Number(surah)) || 1,
       hasParallels: id => (related.get(id)?.length || 0) > 0,
       getVerse: id => byId.get(id) || null,
