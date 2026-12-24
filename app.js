@@ -954,6 +954,27 @@ function sourcesPage(){
     section("الترابط بين الآيات",p("يشمل التدريب كل آيتين متتاليتين في السورة، ويظهر شرح الصلة بعد التسميع للمواضع المشروحة فقط، وهي قليلة. من المراجع نظم الدرر للبقاعي، وتيسير الكريم الرحمن للسعدي، والمختصر في تفسير القرآن الكريم لمركز تفسير."),p(cite("نظم الدرر للبقاعي في المكتبة الشاملة","https://shamela.ws/book/9098")," · ",cite("علم المناسبات بين السور والآيات · مصطفى الباجقني، مركز تفسير","https://tafsir.net/articles/10940")))
   ));
 }
+let searchQuery="";
+function searchPage(){
+  const finder=searchPage.finder??=globalThis.QuranSearch.create(Array.from({length:114},(_,i)=>i+1).flatMap(s=>data.verses.filter(v=>v[0]===s).map(([s,a])=>engine.getVerse(s+":"+a))));
+  const status=el("p",{class:"hint search-status",role:"status"});
+  const list=el("ol",{class:"search-results"});
+  const show=()=>{
+    searchQuery=input.value;
+    const found=finder.find(searchQuery);
+    status.textContent=!searchQuery.trim()?"":found.short?"اكتب ثلاثة أحرف على الأقل.":!found.total?"لم توجد آية بهذا النص. جرّب كلمات أقل.":
+      "عدد الآيات: "+ar(found.total)+(found.total>found.results.length?". تظهر أول "+ar(found.results.length)+"، فزد كلمة لتضييق البحث.":"");
+    list.replaceChildren(...found.results.map(v=>el("li",{"data-id":v.id},
+      el("div",{class:"reference"},verseRef(v)),el("p",{class:"quran"},v.text),
+      el("div",{class:"actions"},action("سمّع الآية",()=>startVerseRecall(v),"btn",{"aria-label":"سمّع "+verseRef(v)}),
+        el("a",{class:"btn",href:"#mushaf/"+engine.pageOf(v.id),"aria-label":"افتح "+verseRef(v)+" في المصحف"},"في المصحف")))));
+  };
+  const input=el("input",{id:"search-input",type:"search",value:searchQuery,enterkeyhint:"search",autocomplete:"off",placeholder:"مثال: وما الله بغافل"});
+  input.addEventListener("input",show);
+  main.append(el("div",{class:"page-top"},el("div",{},el("h1",{class:"page-title"},"البحث في المصحف"),hint("اكتب ما تذكره من الآية بالإملاء المعتاد، دون تشكيل."))),
+    el("section",{class:"panel search-panel"},el("label",{class:"field-label",for:"search-input"},"نص من الآية"),input,status,list));
+  show();
+}
 function render(){
   const requested=location.hash.slice(1)||"home";
   const directoryMatch=/^parallels\/(\d{1,3})$/.exec(requested);
@@ -963,15 +984,15 @@ function render(){
   const mushafNum=mushafMatch?Math.max(1,Math.min(604,Number(mushafMatch[1]||lastMushaf)||1)):0;
   const gharibMatch=/^gharib(?:\/(\d{1,3})\/(\d{1,3}))?$/.exec(requested);
   const gharibVerse=gharibMatch&&(engine.getVerse(gharibMatch[1]+":"+gharibMatch[2])||engine.getVerse("1:1"));
-  currentView=directorySurah>=1&&directorySurah<=114?"parallels":mushafNum?"mushaf":gharibVerse?"gharib":["saved","sources","session","result","audio"].includes(requested)?requested:"home";
+  currentView=directorySurah>=1&&directorySurah<=114?"parallels":mushafNum?"mushaf":gharibVerse?"gharib":["saved","sources","session","result","audio","search"].includes(requested)?requested:"home";
   const hasActiveSession=session&&!session.ended&&(session.locate?session.questions?.length:session.queue?.length);
   if(currentView==="session"&&!hasActiveSession)currentView=session?.ended?"result":"home";
   if(currentView==="result"&&!session?.ended)currentView="home";
   globalThis.QuranAudio?.stop();
   main.replaceChildren();updateNav();
-  ({home,mushaf:()=>mushafPage(mushafNum),parallels:()=>directoryPage(directorySurah),saved:savedPage,sources:sourcesPage,session:activeSession,result,
+  ({home,mushaf:()=>mushafPage(mushafNum),parallels:()=>directoryPage(directorySurah),search:searchPage,saved:savedPage,sources:sourcesPage,session:activeSession,result,
     audio:()=>globalThis.QuranAudio?main.append(QuranAudio.library(engine,startVerseRecall)):main.append(el("h1",{class:"page-title"},"مكتبة التلاوات"),hint("تعذّر تحميل المكتبة. أعد تحميل الصفحة لفتح التلاوات.")),gharib:()=>gharibPage(gharibVerse)})[currentView]();
-  document.title=`${({home:"وِرد التسميع",mushaf:"المصحف · صفحة "+ar(mushafNum),parallels:"متشابهات سورة "+data.surahs[directorySurah-1],saved:"مراجعتي",sources:"المصادر",session:"جلسة التسميع",result:"ملخّص الجلسة",audio:"مكتبة التلاوات",gharib:"غريب القرآن"})[currentView]} | متشابهات القرآن`;
+  document.title=`${({home:"وِرد التسميع",mushaf:"المصحف · صفحة "+ar(mushafNum),parallels:"متشابهات سورة "+data.surahs[directorySurah-1],saved:"مراجعتي",sources:"المصادر",search:"البحث في المصحف",session:"جلسة التسميع",result:"ملخّص الجلسة",audio:"مكتبة التلاوات",gharib:"غريب القرآن"})[currentView]} | متشابهات القرآن`;
 }
 if(!engine||!data?.verses?.length||!lessons){main.replaceChildren(el("p",{class:"loading",role:"alert"},"تعذّر تحميل بيانات المصحف. أعد فتح الصفحة بعد اكتمال التحميل."));return}
 if(!review){main.replaceChildren(el("p",{class:"loading",role:"alert"},"تعذّر تحميل المراجعة. أعد تحميل الصفحة لبدء التسميع."));return}
