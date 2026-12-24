@@ -276,3 +276,6 @@ html[data-theme="dark"] .plan-row.is-done{background:#1c3326;border-color:#4d8a6
 /* Explanation kind and error report. */
 .explanation .explanation-kind{margin:0 0 6px;font-size:.75rem;color:var(--muted)}
 .report-link{display:inline-block;margin-top:10px;padding:6px 0;font-size:.75rem;color:var(--muted);text-decoration:underline}
+
+/* Touch targets: text links that act as controls are at least 24px tall (WCAG 2.5.8). */
+.session-bar .text-link,.citations a{display:inline-flex;align-items:center;min-height:28px}
